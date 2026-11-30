@@ -7,7 +7,7 @@ import { chooseLocale } from '@/utils/LocaleUtils'
 /** The language the pages draw in where none of the person's is translated. */
 const FALLBACK_LOCALE = 'en'
 
-/** The languages the pages are translated in. */
+/** The languages the pages are translated in, before the instance drawing them exists. */
 const LOCALES = Object.keys(messages ?? {})
 
 /** Return the languages the browser asks for, most preferred first. */
@@ -42,9 +42,10 @@ export function getLocale(): string {
  * the browser's own, or in English where none is.
  */
 export function applyUiLocales(uiLocales: ReadonlyArray<string>) {
+  // Read from the instance rather than from LOCALES, so that a locale added to it later counts too.
   i18n.global.locale.value = chooseLocale(
     [...uiLocales, ...getNavigatorLanguages()],
-    LOCALES,
+    i18n.global.availableLocales,
     FALLBACK_LOCALE
   )
 }

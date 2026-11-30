@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, type Pinia } from 'pinia'
 import { ContextApi } from '@/client/api/ContextApi'
 import { SessionContextService } from '@/services/SessionContextService'
@@ -18,6 +18,10 @@ function makeState(sessionId: string, issuedAt: number): string {
 const SESSION = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
 const OTHER_SESSION = '9b2c7d1e-0a4f-4e8b-8c3d-5f6a7b8c9d0e'
 
+function stubBrowserLanguages(languages: Array<string>) {
+  vi.stubGlobal('navigator', { languages, language: languages[0] })
+}
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -30,10 +34,16 @@ describe('SessionContextService', () => {
   let fetchMock: ReturnType<typeof vi.fn>
   let service: SessionContextService
 
+  // Only English ships: a French the pages hold for these tests alone shows which language is chosen.
+  beforeAll(() => {
+    i18n.global.setLocaleMessage('fr', {})
+  })
+
   beforeEach(() => {
     vi.stubGlobal('document', { location: { protocol: 'https:', host: 'auth.example.com' } })
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
+    stubBrowserLanguages(['en'])
     // The pages' language is the app's own, shared by every test: each starts from English.
     i18n.global.locale.value = 'en'
     pinia = createPinia()
@@ -67,12 +77,56 @@ describe('SessionContextService', () => {
     expect((init.headers as Headers).get('Accept-Language')).toBe('en')
   })
 
-  it('draws in English where none of the languages asked for is translated', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { ui_locales: ['fr-CA', 'de'] }))
+  it('draws in the first language the client asked for that the pages translate', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ui_locales: ['de', 'fr', 'en'] }))
+
+    await service.load(makeState(SESSION, 1))
+
+    expect(i18n.global.locale.value).toBe('fr')
+  })
+
+  it("matches the client's languages ignoring case, and by their language alone", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ui_locales: ['FR-ca', 'en'] }))
+
+    await service.load(makeState(SESSION, 1))
+
+    expect(i18n.global.locale.value).toBe('fr')
+  })
+
+  it("draws in the client's languages ahead of the browser's", async () => {
+    stubBrowserLanguages(['fr'])
+    fetchMock.mockResolvedValue(jsonResponse(200, { ui_locales: ['en'] }))
 
     await service.load(makeState(SESSION, 1))
 
     expect(i18n.global.locale.value).toBe('en')
+  })
+
+  it("draws in the browser's languages where the client asked for none", async () => {
+    stubBrowserLanguages(['de', 'fr'])
+    fetchMock.mockResolvedValue(jsonResponse(200, {}))
+
+    await service.load(makeState(SESSION, 1))
+
+    expect(i18n.global.locale.value).toBe('fr')
+  })
+
+  it('draws in English where none of the languages asked for is translated', async () => {
+    stubBrowserLanguages(['de'])
+    fetchMock.mockResolvedValue(jsonResponse(200, { ui_locales: ['ja', 'it-IT'] }))
+
+    await service.load(makeState(SESSION, 1))
+
+    expect(i18n.global.locale.value).toBe('en')
+  })
+
+  it('says the language it chose on the calls that follow', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { ui_locales: ['fr'] }))
+
+    await service.load(makeState(SESSION, 1))
+    await service.load(makeState(OTHER_SESSION, 1))
+
+    expect((fetchMock.mock.calls[1]![1].headers as Headers).get('Accept-Language')).toBe('fr')
   })
 
   it('loads the context once for a session, whichever of its states a page is reached with', async () => {
