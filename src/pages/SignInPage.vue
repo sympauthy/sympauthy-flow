@@ -48,16 +48,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <base-page
-    :cancel-disabled="isSigningIn"
-    :cancel-url="signIn?.cancel_url"
-    :client="signIn?.client"
-  >
+  <base-page :cancel-disabled="isSigningIn" :cancel-url="signIn?.cancel_url">
     <div class="flex w-full flex-col items-center gap-6">
       <sign-in-card
         v-if="signIn"
         @busy="isSigningIn = $event"
-        :client="signIn.client"
         :password="signIn.password"
         :providers="signIn.providers ?? []"
         :reset-password-redirect-url="signIn.reset_password_redirect_url"

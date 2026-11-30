@@ -2,25 +2,53 @@ import type { NamedValue } from 'vue-i18n'
 import { createI18n } from 'vue-i18n'
 import messages from '@intlify/unplugin-vue-i18n/messages'
 import { SA_MESSAGES_EN } from '@sympauthy/design'
+import { chooseLocale } from '@/utils/LocaleUtils'
 
-const getNavigatorLanguage = () => {
+/** The language the pages draw in where none of the person's is translated. */
+const FALLBACK_LOCALE = 'en'
+
+/** The languages the pages are translated in, before the instance drawing them exists. */
+const LOCALES = Object.keys(messages ?? {})
+
+/** Return the languages the browser asks for, most preferred first. */
+function getNavigatorLanguages(): ReadonlyArray<string> {
   if (navigator.languages && navigator.languages.length) {
-    return navigator.languages[0]
-  } else {
-    // @ts-expect-error navigator.userLanguage and navigator.browserLanguage are non-standard
-    return navigator.userLanguage || navigator.language || navigator.browserLanguage || 'en'
+    return navigator.languages
   }
+  // @ts-expect-error navigator.userLanguage and navigator.browserLanguage are non-standard
+  const language = navigator.language || navigator.userLanguage || navigator.browserLanguage
+  return language ? [language] : []
 }
 
 export const i18n = createI18n({
-  locale: getNavigatorLanguage(),
-  fallbackLocale: 'en',
+  // The plugin builds vue-i18n without its legacy API, which a legacy instance would need.
+  legacy: false,
+  locale: chooseLocale(getNavigatorLanguages(), LOCALES, FALLBACK_LOCALE),
+  fallbackLocale: FALLBACK_LOCALE,
   messages: messages,
 
   // Remove warning when translation is missing
   fallbackWarn: false,
   missingWarn: false
 })
+
+/** Return the language the pages draw in, which every call to the server says. */
+export function getLocale(): string {
+  return i18n.global.locale.value
+}
+
+/**
+ * Draw the pages in the first of the languages the client asked for that they translate, ahead of
+ * the browser's own, or in English where none is.
+ */
+export function applyUiLocales(uiLocales: ReadonlyArray<string>) {
+  // Read from the instance rather than from LOCALES, so that a locale added to it later counts too.
+  i18n.global.locale.value = chooseLocale(
+    [...uiLocales, ...getNavigatorLanguages()],
+    i18n.global.availableLocales,
+    FALLBACK_LOCALE
+  )
+}
 
 // The words the design system's components say the same on every screen, under `sa`.
 // English is the only language the flow holds, so it is the only one they are added to.

@@ -21,7 +21,8 @@ import BasePage from '@/components/BasePage.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { useForm } from 'vee-validate'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
-import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
+import { useSessionContext } from '@/stores/SessionContextStore'
+import { storeToRefs } from 'pinia'
 import { getStateQueryParam, makeApiErrorRoute } from '@/router'
 import {
   type PasswordRule,
@@ -45,10 +46,9 @@ const signUpClaims = ref<Array<ClaimConfiguration>>([])
 const passwordEnabled = ref(false)
 const passwordRules = ref<Array<PasswordRule>>([])
 const signInRedirectUrl = ref<string>()
-const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 
-const clientName = computed(() => getClientName(client.value))
+const { clientName } = storeToRefs(useSessionContext())
 
 const validationSchema = computed(() => {
   const schema: Record<string, Schema> = {
@@ -140,7 +140,6 @@ onMounted(async () => {
     passwordEnabled.value = response.content.password != null
     passwordRules.value = getPasswordRules(response.content.password?.password_rules)
     signInRedirectUrl.value = response.content.sign_in_redirect_url
-    client.value = response.content.client
     cancelUrl.value = response.content.cancel_url
     isLoading.value = false
   } else {
@@ -150,7 +149,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl" :client="client">
+  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full flex-col items-center gap-6">
       <title-content-card :loading="isLoading">
         <template v-slot:title>

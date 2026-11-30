@@ -1,7 +1,7 @@
 import Ajv, { type JSONSchemaType } from 'ajv'
 import { type ErrorResource, errorResourceSchema } from '@/client/model/ErrorResource'
 import { ErrorApiResponse, makeErrorApiResponse } from '@/client/ErrorApiResponse'
-import { translateMessage } from '@/i18n'
+import { getLocale, translateMessage } from '@/i18n'
 import type { Pinia } from 'pinia'
 import { useState } from '@/stores/StateStore'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
@@ -9,6 +9,8 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 export interface QueryOptions {
   path: string
   authenticated?: boolean
+  /** The state authenticating the request, in place of the one in the page's address. */
+  state?: string
   timeoutInMs?: number
 }
 
@@ -67,7 +69,7 @@ export class AbstractApi {
     const url = new URL(`${document.location.protocol}//${document.location.host}`)
     url.pathname = options.path
     if (options.authenticated && method === 'get') {
-      const state = await this.getState()
+      const state = await this.getState(options)
       if (state instanceof ErrorApiResponse) {
         return state
       }
@@ -81,9 +83,9 @@ export class AbstractApi {
    *
    * @private
    */
-  private async getState(): Promise<string | ErrorApiResponse> {
-    let state: string | undefined = undefined
-    if (this.state !== undefined) {
+  private async getState(options: QueryOptions): Promise<string | ErrorApiResponse> {
+    let state: string | undefined = options.state
+    if (state === undefined && this.state !== undefined) {
       try {
         state = this?.state()
       } catch (e) {
@@ -106,6 +108,10 @@ export class AbstractApi {
       headers: await this.makeHeaders(method, options, postOptions),
       credentials: 'omit'
     }
+    if (options.timeoutInMs !== undefined) {
+      // An aborted request is answered as one that failed, its body included.
+      init.signal = AbortSignal.timeout(options.timeoutInMs)
+    }
     if (postOptions?.body !== undefined) {
       init.body = JSON.stringify(postOptions.body)
     }
@@ -119,11 +125,13 @@ export class AbstractApi {
   ): Promise<Headers> {
     const headers = new Headers()
     headers.set('Accept', 'application/json')
+    // The server writes its own text in the language of the request: the one the pages draw in.
+    headers.set('Accept-Language', getLocale())
     if (postOptions?.body !== undefined) {
       headers.set('Content-Type', 'application/json')
     }
     if (options.authenticated && method !== 'get') {
-      const state = await this.getState()
+      const state = await this.getState(options)
       if (!(state instanceof ErrorApiResponse)) {
         headers.set('Authorization', `State ${state}`)
       }

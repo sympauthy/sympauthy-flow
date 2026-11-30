@@ -10,7 +10,6 @@ import { getErrorMessage } from '@/client/ErrorApiResponse'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import MfaMethodSelectionCard from '@/components/mfa/MfaMethodSelectionCard.vue'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
-import type { ClientReferenceResource } from '@/client/model/ClientReferenceResource'
 
 type MfaKind = 'enrollment' | 'challenge'
 
@@ -27,7 +26,6 @@ const descriptionKey = `pages.mfa.${mfaKind}.description`
 const fetchErrorMessage = ref<string | undefined>(undefined)
 const methods = ref<MfaMethodResource[] | undefined>(undefined)
 const skipRedirectUrl = ref<string | undefined>(undefined)
-const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 
 onMounted(async () => {
@@ -41,7 +39,6 @@ onMounted(async () => {
     } else {
       methods.value = response.content.methods
       skipRedirectUrl.value = response.content.skip_redirect_url
-      client.value = response.content.client
       cancelUrl.value = response.content.cancel_url
     }
   } else {
@@ -51,7 +48,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <base-page :cancel-url="cancelUrl" :client="client">
+  <base-page :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <mfa-method-selection-card
         v-if="methods"

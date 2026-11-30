@@ -14,7 +14,6 @@ import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import type { CollectableClaimResource } from '@/client/model/CollectableClaimResource'
-import type { ClientReferenceResource } from '@/client/model/ClientReferenceResource'
 import { useResetPassword } from '@/stores/ResetPasswordStore'
 import { getStateQueryParam } from '@/router'
 import { formatToHumanReadable, getDurationUntil } from '@/utils/DurationUtils'
@@ -31,7 +30,6 @@ const isResending = ref(false)
 
 const login = ref<string>()
 const identifierClaims = ref<Array<CollectableClaimResource>>()
-const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 const resendDate = ref<string>()
 const durationToWaitBeforeResend = ref<Temporal.Duration>()
@@ -150,7 +148,6 @@ onMounted(async () => {
   if (validation instanceof SuccessApiResponse && configuration instanceof SuccessApiResponse) {
     login.value = validation.content.login
     resendDate.value = validation.content.resend_date
-    client.value = validation.content.client
     cancelUrl.value = validation.content.cancel_url
     identifierClaims.value = configuration.content.identifier_claims
     updateDurationToWaitBeforeResend()
@@ -167,7 +164,7 @@ onUnmounted(() => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl" :client="client">
+  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
       <title-content-card :loading="!isLoaded" :error="fetchErrorMessage">
         <template v-slot:title>

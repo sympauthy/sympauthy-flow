@@ -64,11 +64,7 @@ const onSubmit = handleSubmit(async (values, ctx) => {
 </script>
 
 <template>
-  <base-page
-    :cancel-disabled="busy"
-    :cancel-url="enrollData?.cancel_url"
-    :client="enrollData?.client"
-  >
+  <base-page :cancel-disabled="busy" :cancel-url="enrollData?.cancel_url">
     <div class="flex justify-center w-full">
       <title-content-card size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

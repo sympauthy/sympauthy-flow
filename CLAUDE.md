@@ -53,6 +53,11 @@ Services are not imported directly by components. Instead, all API clients and s
 - API responses are a union type: `SuccessApiResponse<T> | ErrorApiResponse`, checked via `isSuccess()`/`isError()` type guards.
 - OAuth state is managed by `StateStore` — GET requests append state as a query param, POST requests send it as `Authorization: State <state>` header.
 - All endpoints live under `/api/v1/flow/*`.
+- Every call carries `Accept-Language` set to the language the pages draw in, so the server's text matches the page.
+
+### Session context
+
+Before a page reached with a state is drawn, the router's `beforeEach` guard has `SessionContextService` load `GET /api/v1/flow/context` once per session. It puts the context's `client` in the `useSessionContext` store, which every place naming the application reads (steps carry no `client`), and draws the pages in the first of the context's `ui_locales`, then of the browser's languages, that `src/locales/` translates (RFC 4647 lookup, in `LocaleUtils`), falling back to English. A context that cannot be loaded, or does not answer within a few seconds, counts as an empty one, and is tried again on the next page. vue-i18n runs without its legacy API (`legacy: false`, as the unplugin builds it), so the locale is `i18n.global.locale.value`.
 
 ### Routing (`src/router/index.ts`)
 

@@ -16,14 +16,14 @@ import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import type { PasswordResource } from '@/client/model/PasswordResource'
 import type { ProviderResource } from '@/client/model/ProviderResource'
-import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
 import { useResetPassword } from '@/stores/ResetPasswordStore'
+import { useSessionContext } from '@/stores/SessionContextStore'
+import { storeToRefs } from 'pinia'
 
 const props = defineProps<{
   providers: Array<ProviderResource>
   password?: PasswordResource
   resetPasswordRedirectUrl?: string
-  client?: ClientReferenceResource
 }>()
 
 const emit = defineEmits<{
@@ -35,6 +35,7 @@ const emit = defineEmits<{
 const signInApi = injectRequired(signInApiKey)
 const { t } = useI18n()
 const resetPassword = useResetPassword()
+const { clientName } = storeToRefs(useSessionContext())
 
 const submitError = ref<string>()
 
@@ -55,8 +56,6 @@ const validationSchema = object({
 const { handleSubmit, isSubmitting, values } = useForm({
   validationSchema: validationSchema
 })
-const clientName = computed(() => getClientName(props.client))
-
 const { busy, moveOn } = useSubmission(router, isSubmitting)
 watch(busy, (value) => emit('busy', value))
 
