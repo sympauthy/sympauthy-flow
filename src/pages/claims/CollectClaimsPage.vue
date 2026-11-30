@@ -14,7 +14,6 @@ import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
-import type { ClientReferenceResource } from '@/client/model/ClientReferenceResource'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -28,7 +27,6 @@ const submitErrorMessage = ref<string | undefined>(undefined)
 const fieldErrorMessages = ref<Record<string, string> | undefined>(undefined)
 
 const claimConfigs = ref<Array<ClaimConfiguration>>([])
-const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 
 const validationSchema = computed(() => {
@@ -53,7 +51,6 @@ const loadClaims = async () => {
     if (response.content.claims !== undefined) {
       const claims = response.content.claims
       claimConfigs.value = claims
-      client.value = response.content.client
       cancelUrl.value = response.content.cancel_url
 
       const initialValues: Record<string, string | undefined> = {}
@@ -94,7 +91,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl" :client="client">
+  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card size="large" :loading="isLoadingClaims" :error="fetchErrorMessage">
         <template v-slot:title>

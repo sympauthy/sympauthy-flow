@@ -1,13 +1,8 @@
 import type { JSONSchemaType } from 'ajv'
-import {
-  type ClientReferenceResource,
-  clientReferenceResourceSchema
-} from '@/client/model/ClientReferenceResource'
 
 export type ConfirmFlowResource = {
   action?: string
   requires_reauthentication?: boolean
-  client?: ClientReferenceResource
   cancel_url?: string
   redirect_url?: string
 }
@@ -21,10 +16,6 @@ export const confirmFlowResourceSchema: JSONSchemaType<ConfirmFlowResource> = {
     },
     requires_reauthentication: {
       type: 'boolean',
-      nullable: true
-    },
-    client: {
-      ...clientReferenceResourceSchema,
       nullable: true
     },
     cancel_url: {

@@ -5,7 +5,8 @@ import {
   type LocationQueryValue,
   type RouteLocationNormalized,
   type RouteLocationRaw,
-  type Router
+  type Router,
+  START_LOCATION
 } from 'vue-router'
 import ErrorPage from '@/pages/ErrorPage.vue'
 import SignInPage from '@/pages/SignInPage.vue'
@@ -23,6 +24,7 @@ import ResetPasswordChoosePage from '@/pages/resetpassword/ResetPasswordChoosePa
 import { isArrayNotEmpty } from '@/utils/ArrayUtils.ts'
 import { isString, isStringNotBlankNorEmpty, isStringNotEmpty } from '@/utils/StringUtils.ts'
 import type { ErrorApiResponse } from '@/client/ErrorApiResponse'
+import type { SessionContextService } from '@/services/SessionContextService'
 
 /**
  * Return the state the route carries, or undefined when it carries none: an empty or blank state
@@ -149,7 +151,7 @@ export function getErrorState(historyState: HistoryState | undefined): string | 
   return isString(state) && isStringNotBlankNorEmpty(state) ? state : undefined
 }
 
-export function makeRouter(): Router {
+export function makeRouter(sessionContextService: SessionContextService): Router {
   const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes: [
@@ -292,9 +294,36 @@ export function makeRouter(): Router {
     return
   }
 
+  /**
+   * Return the state of the session the page is reached with, whose context it is drawn with.
+   *
+   * The error page carries the state of the page that sent it in the history state rather than in
+   * the query. That page has loaded the context already, unless the error page is the first page of
+   * the visit, opened again: the history state is then the one it left.
+   */
+  function getContextState(
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized
+  ): string | undefined {
+    const state = getStateQueryParam(to)
+    if (state === undefined && to.name === 'Error' && from === START_LOCATION) {
+      return getErrorState(router.options.history.state)
+    }
+    return state
+  }
+
   router.beforeEach(async (to, from) => {
     if (to.meta.stateRequired === true) {
-      return handleRequiredState(to, from)
+      const redirect = await handleRequiredState(to, from)
+      if (redirect !== undefined) {
+        return redirect
+      }
+    }
+
+    // Loaded before the page is drawn, so that it is drawn, and asks the server, in its language.
+    const state = getContextState(to, from)
+    if (state !== undefined) {
+      await sessionContextService.load(state)
     }
   })
 

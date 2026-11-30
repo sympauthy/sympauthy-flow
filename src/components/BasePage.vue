@@ -4,11 +4,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { brandKey, getBrandName, SYMPAUTHY_NAME } from '@/utils/BrandUtils'
 import { injectRequired } from '@/utils/VueUtils'
-import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
+import { useSessionContext } from '@/stores/SessionContextStore'
+import { storeToRefs } from 'pinia'
 
 interface Props {
-  /** The client the step was started for, named by the link leaving the flow. */
-  client?: ClientReferenceResource
   /** Link leaving the flow, from the step; no link is shown without it. */
   cancelUrl?: string
   /** Set while a submission that may complete the session is on its way. */
@@ -21,14 +20,16 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n()
 const brand = injectRequired(brandKey)
+const { clientName } = storeToRefs(useSessionContext())
 
 const name = getBrandName(brand)
 // The wordmark and the tagline are SympAuthy's own: a deployment's name is written as it is.
 const isSympAuthy = name === SYMPAUTHY_NAME
 
 const cancelLabel = computed(() => {
-  const clientName = getClientName(props.client)
-  return clientName ? t('pages.base.cancel', [clientName]) : t('pages.base.cancel_no_client')
+  return clientName.value
+    ? t('pages.base.cancel', [clientName.value])
+    : t('pages.base.cancel_no_client')
 })
 
 // A button rather than a link, as the design system draws it: it cannot be opened in another tab,

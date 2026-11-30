@@ -17,9 +17,11 @@ import { TotpApi, totpApiKey } from '@/client/api/TotpApi'
 import { ConfirmApi, confirmApiKey } from '@/client/api/ConfirmApi'
 import { ResetPasswordApi, resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { brandKey, getBrandName } from '@/utils/BrandUtils'
+import { ContextApi } from '@/client/api/ContextApi'
+import { SessionContextService } from '@/services/SessionContextService'
 
 const pinia = createPinia()
-const router = makeRouter()
+const router = makeRouter(new SessionContextService(new ContextApi(pinia), pinia))
 
 // Awaited so that a deployment's name is on the page from the first paint, rather than replacing SympAuthy's.
 const brand = await fetchBrand()

@@ -9,7 +9,8 @@ import TechnicalDetails from '@/components/error/TechnicalDetails.vue'
 import { errorApiKey } from '@/client/api/ErrorApi'
 import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
-import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
+import { useSessionContext } from '@/stores/SessionContextStore'
+import { storeToRefs } from 'pinia'
 import {
   type ErrorReason,
   getErrorReason,
@@ -28,8 +29,6 @@ type ErrorCard = {
   /** Set for a page opened with no state: there is no session to go back to. */
   missingState: boolean
   reason: ErrorReason
-  /** The client the session was started for, known only from an answer of the Error Endpoint. */
-  client?: ClientReferenceResource
   /** Link leaving the flow, from an answer of the Error Endpoint; no button is shown without it. */
   cancelUrl?: string
   sessionId?: string
@@ -45,7 +44,7 @@ const isLoading = ref(true)
 const card = ref<ErrorCard | undefined>(undefined)
 const isReturning = ref(false)
 
-const clientName = computed(() => getClientName(card.value?.client))
+const { clientName } = storeToRefs(useSessionContext())
 
 const returnLabel = computed(() =>
   clientName.value ? t('pages.error.return', [clientName.value]) : t('pages.error.return_no_client')
@@ -87,11 +86,10 @@ async function fetchErrorCard(state: string): Promise<ErrorCard | undefined> {
       await redirectOrPush(router, response.content.redirect_url)
       return undefined
     }
-    const { error_code, details, description, client, cancel_url } = response.content
+    const { error_code, details, description, cancel_url } = response.content
     return {
       missingState: false,
       reason: makeErrorReason(error_code, details, description),
-      client,
       cancelUrl: cancel_url,
       sessionId
     }

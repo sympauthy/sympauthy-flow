@@ -10,7 +10,8 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
-import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
+import { useSessionContext } from '@/stores/SessionContextStore'
+import { storeToRefs } from 'pinia'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -19,8 +20,7 @@ const confirmApi = injectRequired(confirmApiKey)
 const fetchErrorMessage = ref<string | undefined>(undefined)
 const action = ref<string | undefined>(undefined)
 const requiresReauthentication = ref(false)
-const client = ref<ClientReferenceResource | undefined>(undefined)
-const clientName = computed(() => getClientName(client.value))
+const { clientName } = storeToRefs(useSessionContext())
 const cancelUrl = ref<string | undefined>(undefined)
 
 const submitErrorMessage = ref<string | undefined>(undefined)
@@ -41,7 +41,6 @@ onMounted(async () => {
     } else {
       action.value = response.content.action
       requiresReauthentication.value = response.content.requires_reauthentication ?? false
-      client.value = response.content.client
       cancelUrl.value = response.content.cancel_url
     }
   } else {

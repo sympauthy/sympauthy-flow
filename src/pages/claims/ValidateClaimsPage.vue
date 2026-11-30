@@ -17,7 +17,6 @@ import { object, string } from 'yup'
 import { SaAlert, SaButton, SaSpinner } from '@sympauthy/design'
 import { useRoute, useRouter } from 'vue-router'
 import type { ClaimsValidationFlowResource } from '@/client/model/ClaimsValidationFlowResource.ts'
-import type { ClientReferenceResource } from '@/client/model/ClientReferenceResource'
 import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import CommonActionableLink from '@/components/CommonActionableLink.vue'
 import { Temporal } from '@js-temporal/polyfill'
@@ -34,7 +33,6 @@ const isResending = ref(false)
 const media = ref<string | undefined>(undefined)
 const validationCode = ref<ValidationCodeResource | undefined>(undefined)
 const durationToWaitBeforeResend = ref<Temporal.Duration | undefined>(undefined)
-const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 let refreshInterval: number | undefined = undefined
 
@@ -86,7 +84,6 @@ const fetchValidationFlowResult = async (media: string) => {
 
   const response = await claimsValidationApi.fetchValidationFlowResult(media)
   if (response instanceof SuccessApiResponse) {
-    client.value = response.content.client
     cancelUrl.value = response.content.cancel_url
     await handleValidationFlowResult(response)
   } else {
@@ -179,7 +176,7 @@ onUnmounted(() => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl" :client="client">
+  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
