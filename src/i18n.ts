@@ -38,3 +38,9 @@ export function translateListMessage(messageKey: string, values: Array<unknown>)
   const { t } = i18n.global
   return t(messageKey, values)
 }
+
+/** Translate a message worded by a number, which is given to it as `{count}`. */
+export function translatePluralMessage(messageKey: string, count: number): string {
+  const { t } = i18n.global
+  return t(messageKey, { count }, count)
+}

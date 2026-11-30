@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
-import { object, ref as schemaRef, string, type Schema } from 'yup'
+import { object, type Schema } from 'yup'
 import {
   injectRequired,
   isClickInPlace,
@@ -14,16 +14,23 @@ import ClaimsInputGroup from '@/components/claim/group/ClaimsInputGroup.vue'
 import { claimFormServiceKey } from '@/services/ClaimFormService'
 import { getErrorMessage, getErrorMessageForProperties } from '@/client/ErrorApiResponse'
 import { useRoute, useRouter } from 'vue-router'
-import { SaAlert, SaButton } from '@sympauthy/design'
+import { SaAlert, SaButton, SaErrorSummary, SaFieldRequirements } from '@sympauthy/design'
 import CommonField from '@/components/CommonInputField.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import BasePage from '@/components/BasePage.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { useForm } from 'vee-validate'
-import { omit, pipe } from 'rambda'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
-import type { ClientReferenceResource } from '@/client/model/ClientReferenceResource'
+import { type ClientReferenceResource, getClientName } from '@/client/model/ClientReferenceResource'
 import { getStateQueryParam, makeApiErrorRoute } from '@/router'
+import {
+  type PasswordRule,
+  getPasswordRuleLabel,
+  getPasswordRules,
+  isPasswordRuleMet
+} from '@/utils/PasswordRuleUtils'
+import { chosenPasswordSchema } from '@/utils/ValidationUtils'
+import { useFormErrors } from '@/utils/FormUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -33,47 +40,81 @@ const signUpApi = injectRequired(signUpApiKey)
 
 const isLoading = ref(true)
 const errorMessage = ref<string>()
-const fieldErrorMessages = ref<Record<string, string>>()
 
 const signUpClaims = ref<Array<ClaimConfiguration>>([])
 const passwordEnabled = ref(false)
+const passwordRules = ref<Array<PasswordRule>>([])
 const signInRedirectUrl = ref<string>()
 const client = ref<ClientReferenceResource>()
 const cancelUrl = ref<string>()
 
+const clientName = computed(() => getClientName(client.value))
+
 const validationSchema = computed(() => {
   const schema: Record<string, Schema> = {
-    ...claimFormService.getSchemasForClaimConfigs(signUpClaims.value)
+    ...claimFormService.getSignUpSchemasForClaimConfigs(signUpClaims.value)
   }
   if (passwordEnabled.value) {
-    schema.password = string().required().label(t('common.password'))
-    schema.confirm_password = string()
-      .required()
-      .oneOf([schemaRef('password')], t('pages.sign_up.passwords_do_not_match'))
-      .label(t('common.confirm_password'))
+    schema.password = chosenPasswordSchema(passwordRules.value)
   }
   return object(schema)
 })
 
-const { handleSubmit, isSubmitting } = useForm({
+const { handleSubmit, isSubmitting, values, errors, validateField } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
 
-const onSubmit = handleSubmit(async (values: any) => {
+// The fields in the order they are drawn, each named as the `id` of its control.
+const fields = computed(() => [
+  ...claimFormService.getDrawnClaimIds(signUpClaims.value),
+  ...(passwordEnabled.value ? ['password'] : [])
+])
+
+const { serverErrors, summary, summaryErrors, onFieldsFailed } = useFormErrors(
+  { values, errors, isSubmitting, validateField },
+  fields
+)
+
+// Worded once per rule, and only ticked as the person types.
+const labelledPasswordRules = computed(() =>
+  passwordRules.value.map((rule) => ({ rule, label: getPasswordRuleLabel(rule) }))
+)
+const passwordRequirements = computed(() =>
+  labelledPasswordRules.value.map(({ rule, label }) => ({
+    label,
+    met: isPasswordRuleMet(rule, values.password)
+  }))
+)
+
+const submit = handleSubmit(
+  async (values: any) => {
+    const result = await signUpApi.signUp(values)
+    if (result instanceof SuccessApiResponse) {
+      await moveOn(result.content.redirect_url)
+      return
+    }
+    // An error the server answers under a field stands there; any other is the alert's.
+    const propertyErrors = Object.entries(getErrorMessageForProperties(result) ?? {})
+    const fieldErrors = propertyErrors.filter(([field]) => fields.value.includes(field))
+    const otherErrors = propertyErrors.filter(([field]) => !fields.value.includes(field))
+    if (fieldErrors.length > 0) {
+      onFieldsFailed(Object.fromEntries(fieldErrors))
+      // The general description only restates the fields' errors, which stand under them.
+      errorMessage.value = otherErrors.map(([, message]) => message).join(' ') || undefined
+    } else {
+      serverErrors.value = {}
+      errorMessage.value = getErrorMessage(result)
+    }
+  },
+  () => onFieldsFailed()
+)
+
+function onSubmit(event: Event) {
+  // The alert goes each time "Continue" is pressed, whether the form is then sent or not.
   errorMessage.value = undefined
-  fieldErrorMessages.value = undefined
-
-  const body = pipe(values, omit(['confirm_password']))
-
-  const result = await signUpApi.signUp(body)
-  if (result instanceof SuccessApiResponse) {
-    await moveOn(result.content.redirect_url)
-  } else {
-    fieldErrorMessages.value = getErrorMessageForProperties(result)
-    errorMessage.value = getErrorMessage(result)
-  }
-})
+  return submit(event)
+}
 
 async function onSignInClick(event: MouseEvent) {
   if (!isClickInPlace(event)) {
@@ -97,6 +138,7 @@ onMounted(async () => {
     }
     signUpClaims.value = response.content.password?.identifier_claims ?? []
     passwordEnabled.value = response.content.password != null
+    passwordRules.value = getPasswordRules(response.content.password?.password_rules)
     signInRedirectUrl.value = response.content.sign_in_redirect_url
     client.value = response.content.client
     cancelUrl.value = response.content.cancel_url
@@ -109,42 +151,47 @@ onMounted(async () => {
 
 <template>
   <base-page :cancel-disabled="busy" :cancel-url="cancelUrl" :client="client">
-    <div class="flex justify-center w-full">
+    <div class="flex w-full flex-col items-center gap-6">
       <title-content-card :loading="isLoading">
         <template v-slot:title>
           {{ t('pages.sign_up.title') }}
         </template>
+        <template v-if="clientName" v-slot:subtitle>
+          <i18n-t keypath="pages.sign_up.client">
+            <template v-slot:client>
+              <strong class="font-semibold text-gray-900">{{ clientName }}</strong>
+            </template>
+          </i18n-t>
+        </template>
         <template v-slot:default>
+          <!-- A failure that is no field's: announced where it appears, it moves no focus. -->
           <sa-alert v-if="errorMessage">
             {{ errorMessage }}
           </sa-alert>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
+            <sa-error-summary ref="summary" :errors="summaryErrors" />
+
             <claims-input-group
               :claims="signUpClaims"
               :disabled="busy"
-              :error-messages="fieldErrorMessages"
+              :error-messages="serverErrors"
             />
 
-            <template v-if="passwordEnabled">
-              <common-field
-                :disabled="busy"
-                :error-message="fieldErrorMessages?.['password']"
-                :label="t('common.password')"
-                autocomplete="new-password"
-                name="password"
-                type="password"
-              />
-
-              <common-field
-                :disabled="busy"
-                :error-message="fieldErrorMessages?.['confirm_password']"
-                :label="t('common.confirm_password')"
-                autocomplete="new-password"
-                name="confirm_password"
-                type="password"
-              />
-            </template>
+            <common-field
+              v-if="passwordEnabled"
+              :disabled="busy"
+              :error-message="serverErrors['password']"
+              :label="t('common.password')"
+              autocomplete="new-password"
+              name="password"
+              revealable
+              type="password"
+            >
+              <template v-if="passwordRequirements.length > 0" #requirements>
+                <sa-field-requirements :requirements="passwordRequirements" />
+              </template>
+            </common-field>
 
             <sa-button :loading="busy" size="large" type="submit">
               <template v-slot:default>
@@ -155,20 +202,19 @@ onMounted(async () => {
               </template>
             </sa-button>
           </form>
-
-          <div v-if="signInRedirectUrl" class="text-center">
-            <i18n-t keypath="pages.sign_up.already_have_account">
-              <a
-                v-bind="linkAttributes(signInRedirectUrl, busy)"
-                class="sa-link"
-                @click="onSignInClick"
-              >
-                {{ t('pages.sign_up.sign_in_action') }}
-              </a>
-            </i18n-t>
-          </div>
         </template>
       </title-content-card>
+
+      <i18n-t
+        v-if="signInRedirectUrl"
+        keypath="pages.sign_up.already_have_account"
+        tag="p"
+        class="text-center"
+      >
+        <a v-bind="linkAttributes(signInRedirectUrl, busy)" class="sa-link" @click="onSignInClick">
+          {{ t('pages.sign_up.sign_in_action') }}
+        </a>
+      </i18n-t>
     </div>
   </base-page>
 </template>

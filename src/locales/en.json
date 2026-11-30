@@ -5,7 +5,6 @@
   "common": {
     "unreachable_state": "An unexpected state has been reached. Please try again or contact support.",
     "password": "Password",
-    "confirm_password": "Confirm your password",
     "continue": "Continue",
     "loading": "Loading..."
   },
@@ -33,7 +32,25 @@
     "validation_code_input_field": {
       "label": "Validation code",
       "digit": "Digit {0}"
+    },
+    "password_rules": {
+      "min_length": {
+        "label": "At least {count} character | At least {count} characters",
+        "error": "Use at least {count} character | Use at least {count} characters"
+      },
+      "max_length": {
+        "label": "At most {count} character | At most {count} characters",
+        "error": "Use at most {count} character | Use at most {count} characters"
+      }
     }
+  },
+  "form_errors": {
+    "email_required": "Enter your email address",
+    "email_invalid": "Enter an email address like name{'@'}example.com",
+    "username_required": "Enter your username",
+    "phone_number_required": "Enter your phone number",
+    "required": "Fill in this field",
+    "password_required": "Choose a password"
   },
   "media": {
     "email": "email",
@@ -48,8 +65,8 @@
     },
     "sign_up": {
       "title": "Create your account",
+      "client": "to continue to {client}",
       "signing_up": "Signing up...",
-      "passwords_do_not_match": "The two passwords do not match.",
       "already_have_account": "Already have an account? {0}",
       "sign_in_action": "Sign in"
     },

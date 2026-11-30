@@ -1,5 +1,9 @@
 import { Schema, string } from 'yup'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
+import { OpenIdClaim } from '@/utils/OpenIdClaim'
+import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
+import { checkedString, isEmailAddress } from '@/utils/ValidationUtils'
+import { translateMessage } from '@/i18n'
 import type { ClaimGroup } from '@/client/model/config/ClaimGroup'
 import type { InjectionKey } from 'vue'
 
@@ -12,6 +16,27 @@ export class ClaimInputFieldOptions implements ClaimInputOptions {
 
   getId(): string {
     return this.claim.id
+  }
+}
+
+/**
+ * The claims of each group: one claim standing for the whole, such as `name`, and the claims it is
+ * split into, such as `given_name` and `family_name`, in the order they are drawn.
+ */
+const GROUP_CLAIMS: Record<ClaimGroup, { whole: string; parts: Array<string> }> = {
+  identity: {
+    whole: OpenIdClaim.NAME,
+    parts: [OpenIdClaim.GIVEN_NAME, OpenIdClaim.MIDDLE_NAME, OpenIdClaim.FAMILY_NAME]
+  },
+  address: {
+    whole: OpenIdClaim.FORMATTED,
+    parts: [
+      OpenIdClaim.STREET_ADDRESS,
+      OpenIdClaim.LOCALITY,
+      OpenIdClaim.REGION,
+      OpenIdClaim.POSTAL_CODE,
+      OpenIdClaim.COUNTRY
+    ]
   }
 }
 
@@ -28,18 +53,53 @@ export class ClaimInputGroupOptions implements ClaimInputOptions {
   getClaimOptions(claim: string): ClaimInputFieldOptions | undefined {
     return this.options.find((it) => it.claim.id === claim)
   }
+
+  /**
+   * Whether the claim standing for the whole group is drawn: when it is collectable, and either
+   * required or none of the claims it is split into is collectable.
+   */
+  isWholeDrawn(): boolean {
+    const whole = this.getClaimOptions(GROUP_CLAIMS[this.group].whole)
+    if (whole === undefined) {
+      return false
+    }
+    return whole.claim.required || this.getPartOptions().length === 0
+  }
+
+  /**
+   * Whether the claims the group is split into are drawn: when one of them is collectable, and either
+   * one of them is required or the whole is not drawn.
+   */
+  arePartsDrawn(): boolean {
+    const parts = this.getPartOptions()
+    if (parts.length === 0) {
+      return false
+    }
+    return parts.some((it) => it.claim.required) || !this.isWholeDrawn()
+  }
+
+  /** Return the claims the group draws a field for, in the order they are drawn. */
+  getDrawnClaimIds(): Array<string> {
+    return [
+      ...(this.isWholeDrawn() ? [GROUP_CLAIMS[this.group].whole] : []),
+      ...(this.arePartsDrawn() ? this.getPartOptions().map((it) => it.claim.id) : [])
+    ]
+  }
+
+  private getPartOptions(): Array<ClaimInputFieldOptions> {
+    return GROUP_CLAIMS[this.group].parts.flatMap((part) => this.getClaimOptions(part) ?? [])
+  }
 }
+
+const E164_PHONE_NUMBER = /^\+[1-9]\d{1,14}$/
+const E164_PHONE_NUMBER_ERROR = 'Phone number must be in E.164 format (e.g. +15551234567)'
 
 export class ClaimFormService {
   /**
    * Return a list of Yup schema validating the provided claim configurations.
    */
   getSchemasForClaimConfigs(claims: Array<ClaimConfiguration>): Record<string, Schema> {
-    const schema: Record<string, Schema> = {}
-    for (const claim of claims) {
-      schema[claim.id] = this.getSchemaForClaim(claim)
-    }
-    return schema
+    return this.getSchemas(claims, (claim) => this.getSchemaForClaim(claim))
   }
 
   /**
@@ -63,16 +123,68 @@ export class ClaimFormService {
         claimSchema = string()
         break
       case 'phone_number':
-        claimSchema = string().matches(
-          /^\+[1-9]\d{1,14}$/,
-          'Phone number must be in E.164 format (e.g. +15551234567)'
-        )
+        claimSchema = string().matches(E164_PHONE_NUMBER, E164_PHONE_NUMBER_ERROR)
         break
     }
     if (claim.required) {
       claimSchema = claimSchema.required()
     }
     return claimSchema.label(claim.name)
+  }
+
+  /**
+   * Return a list of Yup schema validating the identifier claims a person signs up with.
+   *
+   * A claim a group draws no field for is left out: nobody could fill it in.
+   */
+  getSignUpSchemasForClaimConfigs(claims: Array<ClaimConfiguration>): Record<string, Schema> {
+    const drawnClaimIds = this.getDrawnClaimIds(claims)
+    return this.getSchemas(
+      claims.filter((claim) => drawnClaimIds.includes(claim.id)),
+      (claim) => this.getSignUpSchemaForClaim(claim)
+    )
+  }
+
+  private getSchemas(
+    claims: Array<ClaimConfiguration>,
+    getSchema: (claim: ClaimConfiguration) => Schema
+  ): Record<string, Schema> {
+    return Object.fromEntries(claims.map((claim) => [claim.id, getSchema(claim)]))
+  }
+
+  /**
+   * Return a Yup schema validating an identifier claim a person signs up with.
+   *
+   * Each is refused empty, whatever its `required` says, as the server refuses a sign-up missing any
+   * identifier claim. The errors are worded here rather than built from the claim's name, which the
+   * server writes with a capital and a deployment may replace with any text.
+   */
+  getSignUpSchemaForClaim(claim: ClaimConfiguration): Schema {
+    return checkedString((value) => {
+      if (!isStringNotBlankNorEmpty(value)) {
+        return this.getSignUpRequiredError(claim)
+      }
+      if (claim.type === 'email' && !isEmailAddress(value)) {
+        return translateMessage('form_errors.email_invalid')
+      }
+      if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
+        return E164_PHONE_NUMBER_ERROR
+      }
+      return undefined
+    })
+  }
+
+  private getSignUpRequiredError(claim: ClaimConfiguration): string {
+    if (claim.type === 'email') {
+      return translateMessage('form_errors.email_required')
+    }
+    if (claim.id === OpenIdClaim.PREFERRED_USERNAME) {
+      return translateMessage('form_errors.username_required')
+    }
+    if (claim.type === 'phone_number') {
+      return translateMessage('form_errors.phone_number_required')
+    }
+    return translateMessage('form_errors.required')
   }
 
   /**
@@ -100,6 +212,16 @@ export class ClaimFormService {
       }
     }
     return optionsArray
+  }
+
+  /**
+   * Return the claims a field is drawn for, in the order they are drawn: each is also the `id` of
+   * its control.
+   */
+  getDrawnClaimIds(claimConfigs: Array<ClaimConfiguration>): Array<string> {
+    return this.getOptionsForClaimConfigs(claimConfigs).flatMap((options) =>
+      options instanceof ClaimInputGroupOptions ? options.getDrawnClaimIds() : [options.getId()]
+    )
   }
 
   private createInputOptionsForGroup(

@@ -29,56 +29,8 @@ const regionOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.R
 const postalCodeOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.POSTAL_CODE))
 const countryOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.COUNTRY))
 
-const splitOptions = computed(() => [
-  streetAddressOptions.value,
-  localityOptions.value,
-  regionOptions.value,
-  postalCodeOptions.value,
-  countryOptions.value
-])
-
-/**
- * True if the formatted claim is required.
- */
-const isFormattedRequired = computed(() => formattedOptions.value?.claim?.required === true)
-
-/**
- * True if one of the split address claims is collectable.
- */
-const isSplitCollectable = computed(() => splitOptions.value.some((it) => it !== undefined))
-
-/**
- * True if one of the split address claims is required.
- */
-const isSplitRequired = computed(() =>
-  splitOptions.value.some((it) => it?.claim?.required === true)
-)
-
-const shouldDisplayFormatted = computed(() => {
-  if (formattedOptions.value === undefined) {
-    return false
-  }
-  if (isFormattedRequired.value) {
-    return true
-  }
-  return !isSplitCollectable.value
-})
-
-/**
- * Display the split address claims if:
- * - one of them is collectable.
- * - one of them is required.
- * - the formatted address should not be displayed.
- */
-const shouldDisplaySplitAddress = computed(() => {
-  if (!isSplitCollectable.value) {
-    return false
-  }
-  if (isSplitRequired.value) {
-    return true
-  }
-  return !shouldDisplayFormatted.value
-})
+const shouldDisplayFormatted = computed(() => props.options.isWholeDrawn())
+const shouldDisplaySplitAddress = computed(() => props.options.arePartsDrawn())
 </script>
 
 <template>
