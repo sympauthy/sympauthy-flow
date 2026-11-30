@@ -21,6 +21,8 @@ function getNavigatorLanguages(): ReadonlyArray<string> {
 }
 
 export const i18n = createI18n({
+  // The plugin builds vue-i18n without its legacy API, which a legacy instance would need.
+  legacy: false,
   locale: chooseLocale(getNavigatorLanguages(), LOCALES, FALLBACK_LOCALE),
   fallbackLocale: FALLBACK_LOCALE,
   messages: messages,
@@ -32,7 +34,7 @@ export const i18n = createI18n({
 
 /** Return the language the pages draw in, which every call to the server says. */
 export function getLocale(): string {
-  return i18n.global.locale
+  return i18n.global.locale.value
 }
 
 /**
@@ -40,7 +42,7 @@ export function getLocale(): string {
  * the browser's own, or in English where none is.
  */
 export function applyUiLocales(uiLocales: ReadonlyArray<string>) {
-  i18n.global.locale = chooseLocale(
+  i18n.global.locale.value = chooseLocale(
     [...uiLocales, ...getNavigatorLanguages()],
     LOCALES,
     FALLBACK_LOCALE

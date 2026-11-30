@@ -108,6 +108,10 @@ export class AbstractApi {
       headers: await this.makeHeaders(method, options, postOptions),
       credentials: 'omit'
     }
+    if (options.timeoutInMs !== undefined) {
+      // An aborted request is answered as one that failed, its body included.
+      init.signal = AbortSignal.timeout(options.timeoutInMs)
+    }
     if (postOptions?.body !== undefined) {
       init.body = JSON.stringify(postOptions.body)
     }

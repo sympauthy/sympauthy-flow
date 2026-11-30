@@ -23,11 +23,15 @@ import { SessionContextService } from '@/services/SessionContextService'
 const pinia = createPinia()
 const router = makeRouter(new SessionContextService(new ContextApi(pinia), pinia))
 
+// The router starts its first navigation as it is installed, which loads the session's context
+// while the brand is fetched below, rather than after it.
+const app = createApp(App).use(router).use(i18n).use(pinia)
+
 // Awaited so that a deployment's name is on the page from the first paint, rather than replacing SympAuthy's.
 const brand = await fetchBrand()
 document.title = getBrandName(brand)
 
-createApp(App)
+app
   .provide(brandKey, brand)
   .provide(claimFormServiceKey, new ClaimFormService())
   .provide(signInApiKey, new SignInApi(pinia))
@@ -40,7 +44,4 @@ createApp(App)
   .provide(totpApiKey, new TotpApi(pinia))
   .provide(confirmApiKey, new ConfirmApi(pinia))
   .provide(resetPasswordApiKey, new ResetPasswordApi(pinia))
-  .use(router)
-  .use(i18n)
-  .use(pinia)
   .mount('#app')

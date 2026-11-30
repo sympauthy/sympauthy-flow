@@ -3,6 +3,7 @@ import { createPinia, type Pinia } from 'pinia'
 import { ContextApi } from '@/client/api/ContextApi'
 import { SessionContextService } from '@/services/SessionContextService'
 import { useSessionContext } from '@/stores/SessionContextStore'
+import * as i18nModule from '@/i18n'
 import { i18n } from '@/i18n'
 
 function base64Url(value: string): string {
@@ -33,6 +34,8 @@ describe('SessionContextService', () => {
     vi.stubGlobal('document', { location: { protocol: 'https:', host: 'auth.example.com' } })
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
+    // The pages' language is the app's own, shared by every test: each starts from English.
+    i18n.global.locale.value = 'en'
     pinia = createPinia()
     service = new SessionContextService(new ContextApi(pinia), pinia)
   })
@@ -69,7 +72,7 @@ describe('SessionContextService', () => {
 
     await service.load(makeState(SESSION, 1))
 
-    expect(i18n.global.locale).toBe('en')
+    expect(i18n.global.locale.value).toBe('en')
   })
 
   it('loads the context once for a session, whichever of its states a page is reached with', async () => {
@@ -93,6 +96,61 @@ describe('SessionContextService', () => {
     expect(useSessionContext(pinia).client).toBeUndefined()
   })
 
+  it('keeps the context of the session a page was last reached with, whichever answers last', async () => {
+    let answerFirst: (response: Response) => void = () => {}
+    fetchMock
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce(jsonResponse(200, { client: { id: 'b', display_name: 'B' } }))
+
+    const first = service.load(makeState(SESSION, 1))
+    await service.load(makeState(OTHER_SESSION, 1))
+    answerFirst(jsonResponse(200, { client: { id: 'a', display_name: 'A' } }))
+    await first
+
+    expect(useSessionContext(pinia).clientName).toBe('B')
+  })
+
+  it('loads the context again after a load that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(500, { error_code: 'unknown' }))
+      .mockResolvedValueOnce(jsonResponse(200, { client: { id: 'acme', display_name: 'Acme' } }))
+
+    await service.load(makeState(SESSION, 1))
+    await service.load(makeState(SESSION, 2))
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(useSessionContext(pinia).clientName).toBe('Acme')
+  })
+
+  it('never stops a page over the context, even where drawing with it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(i18nModule, 'applyUiLocales').mockImplementation(() => {
+      throw new Error('Cannot change the language.')
+    })
+    fetchMock.mockImplementation(async () => jsonResponse(200, {}))
+
+    await expect(service.load(makeState(SESSION, 1))).resolves.toBeUndefined()
+    await expect(service.load(makeState(SESSION, 2))).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting for a context that does not answer, and names no application', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const aborted = AbortSignal.abort()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(aborted)
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted()
+      return jsonResponse(200, { client: { id: 'acme', display_name: 'Acme' } })
+    })
+
+    await service.load(makeState(SESSION, 1))
+
+    expect(timeout).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0]![1].signal).toBe(aborted)
+    expect(useSessionContext(pinia).client).toBeUndefined()
+  })
+
   it('names no application where the context cannot be loaded', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     fetchMock.mockResolvedValue(jsonResponse(500, { error_code: 'unknown' }))
@@ -100,7 +158,7 @@ describe('SessionContextService', () => {
     await service.load(makeState(SESSION, 1))
 
     expect(useSessionContext(pinia).client).toBeUndefined()
-    expect(i18n.global.locale).toBe('en')
+    expect(i18n.global.locale.value).toBe('en')
   })
 
   it('names no application where the context cannot be read', async () => {

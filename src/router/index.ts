@@ -6,6 +6,7 @@ import {
   type RouteLocationNormalized,
   type RouteLocationRaw,
   type Router,
+  type RouterHistory,
   START_LOCATION
 } from 'vue-router'
 import ErrorPage from '@/pages/ErrorPage.vue'
@@ -151,9 +152,12 @@ export function getErrorState(historyState: HistoryState | undefined): string | 
   return isString(state) && isStringNotBlankNorEmpty(state) ? state : undefined
 }
 
-export function makeRouter(sessionContextService: SessionContextService): Router {
+export function makeRouter(
+  sessionContextService: SessionContextService,
+  history: RouterHistory = createWebHistory(import.meta.env.BASE_URL)
+): Router {
   const router = createRouter({
-    history: createWebHistory(import.meta.env.BASE_URL),
+    history,
     routes: [
       {
         path: '/',
