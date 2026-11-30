@@ -1,5 +1,9 @@
 import { Schema, string } from 'yup'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
+import { OpenIdClaim } from '@/utils/OpenIdClaim'
+import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
+import { checkedString, isEmailAddress } from '@/utils/ValidationUtils'
+import { translateMessage } from '@/i18n'
 import type { ClaimGroup } from '@/client/model/config/ClaimGroup'
 import type { InjectionKey } from 'vue'
 
@@ -29,6 +33,9 @@ export class ClaimInputGroupOptions implements ClaimInputOptions {
     return this.options.find((it) => it.claim.id === claim)
   }
 }
+
+const E164_PHONE_NUMBER = /^\+[1-9]\d{1,14}$/
+const E164_PHONE_NUMBER_ERROR = 'Phone number must be in E.164 format (e.g. +15551234567)'
 
 export class ClaimFormService {
   /**
@@ -63,16 +70,59 @@ export class ClaimFormService {
         claimSchema = string()
         break
       case 'phone_number':
-        claimSchema = string().matches(
-          /^\+[1-9]\d{1,14}$/,
-          'Phone number must be in E.164 format (e.g. +15551234567)'
-        )
+        claimSchema = string().matches(E164_PHONE_NUMBER, E164_PHONE_NUMBER_ERROR)
         break
     }
     if (claim.required) {
       claimSchema = claimSchema.required()
     }
     return claimSchema.label(claim.name)
+  }
+
+  /**
+   * Return a list of Yup schema validating the identifier claims a person signs up with.
+   */
+  getSignUpSchemasForClaimConfigs(claims: Array<ClaimConfiguration>): Record<string, Schema> {
+    const schema: Record<string, Schema> = {}
+    for (const claim of claims) {
+      schema[claim.id] = this.getSignUpSchemaForClaim(claim)
+    }
+    return schema
+  }
+
+  /**
+   * Return a Yup schema validating an identifier claim a person signs up with.
+   *
+   * Each is refused empty, whatever its `required` says, as the server refuses a sign-up missing any
+   * identifier claim. The errors are worded here rather than built from the claim's name, which the
+   * server writes with a capital and a deployment may replace with any text.
+   */
+  getSignUpSchemaForClaim(claim: ClaimConfiguration): Schema {
+    return checkedString((value) => {
+      if (!isStringNotBlankNorEmpty(value)) {
+        return this.getSignUpRequiredError(claim)
+      }
+      if (claim.type === 'email' && !isEmailAddress(value)) {
+        return translateMessage('form_errors.email_invalid')
+      }
+      if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
+        return E164_PHONE_NUMBER_ERROR
+      }
+      return undefined
+    })
+  }
+
+  private getSignUpRequiredError(claim: ClaimConfiguration): string {
+    if (claim.type === 'email') {
+      return translateMessage('form_errors.email_required')
+    }
+    if (claim.id === OpenIdClaim.PREFERRED_USERNAME) {
+      return translateMessage('form_errors.username_required')
+    }
+    if (claim.type === 'phone_number') {
+      return translateMessage('form_errors.phone_number_required')
+    }
+    return translateMessage('form_errors.required')
   }
 
   /**

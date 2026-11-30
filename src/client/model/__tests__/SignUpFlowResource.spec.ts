@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import Ajv from 'ajv'
+import { signUpFlowResourceSchema } from '@/client/model/SignUpFlowResource'
+
+describe('signUpFlowResourceSchema', () => {
+  const validate = new Ajv().compile(signUpFlowResourceSchema)
+
+  it('accepts the rules a password is held to, whatever their type', () => {
+    expect(
+      validate({
+        password: {
+          identifier_claims: [],
+          password_rules: [
+            { code: 'min_length', type: 'integer', value: 15 },
+            { code: 'not_common', type: 'boolean', value: true }
+          ]
+        }
+      })
+    ).toBe(true)
+  })
+
+  it('accepts a password configuration without rules', () => {
+    expect(validate({ password: { identifier_claims: [] } })).toBe(true)
+  })
+
+  it('refuses a rule without a value', () => {
+    expect(
+      validate({
+        password: {
+          identifier_claims: [],
+          password_rules: [{ code: 'min_length', type: 'integer' }]
+        }
+      })
+    ).toBe(false)
+  })
+})
