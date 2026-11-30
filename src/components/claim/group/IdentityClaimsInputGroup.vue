@@ -24,54 +24,8 @@ const nameOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.NAM
 const givenNameOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.GIVEN_NAME))
 const middleNameOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.MIDDLE_NAME))
 const familyNameOptions = computed(() => props.options.getClaimOptions(OpenIdClaim.FAMILY_NAME))
-const splitOptions = computed(() => [
-  givenNameOptions.value,
-  middleNameOptions.value,
-  familyNameOptions.value
-])
-
-/**
- * True if the name claim is required.
- */
-const isNameRequired = computed(() => nameOptions.value?.claim?.required === true)
-
-/**
- * True if one of given_name, middle_name and family_name claims is collectable.
- */
-const isSplitCollectable = computed(() => splitOptions.value.some((it) => it !== undefined))
-
-/**
- * True if one of given_name, middle_name and family_name claims is required.
- */
-const isSplitRequired = computed(() =>
-  splitOptions.value.some((it) => it?.claim?.required === true)
-)
-
-const shouldDisplayName = computed(() => {
-  if (nameOptions.value === undefined) {
-    return false
-  }
-  if (isNameRequired.value) {
-    return true
-  }
-  return !isSplitCollectable.value
-})
-
-/**
- * Display the given_name, middle_name and family_name claims if:
- * - one of them is collectable.
- * - one of them is required.
- * - the name should not be displayed.
- */
-const shouldDisplaySplitName = computed(() => {
-  if (!isSplitCollectable.value) {
-    return false
-  }
-  if (isSplitRequired.value) {
-    return true
-  }
-  return !shouldDisplayName.value
-})
+const shouldDisplayName = computed(() => props.options.isWholeDrawn())
+const shouldDisplaySplitName = computed(() => props.options.arePartsDrawn())
 </script>
 
 <template>

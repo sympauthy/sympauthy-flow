@@ -58,6 +58,12 @@ describe('isPasswordRuleMet', () => {
     expect(isPasswordRuleMet(maxLength, '😀'.repeat(33))).toBe(true)
   })
 
+  it('counts a letter and its combining accent once, as the server does in NFC', () => {
+    expect(isPasswordRuleMet(minLength, 'e\u0301'.repeat(14))).toBe(false)
+    expect(isPasswordRuleMet(minLength, 'e\u0301'.repeat(15))).toBe(true)
+    expect(isPasswordRuleMet(maxLength, 'e\u0301'.repeat(64))).toBe(true)
+  })
+
   it('meets no rule with a blank password', () => {
     expect(isPasswordRuleMet(maxLength, '')).toBe(false)
     expect(isPasswordRuleMet(maxLength, undefined)).toBe(false)

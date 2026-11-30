@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Schema } from 'yup'
 import { ClaimFormService } from '@/services/ClaimFormService'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
+import { errorOf } from '@/__tests__/ValidationHelpers'
 
 describe('ClaimFormService.getSignUpSchemaForClaim', () => {
   const service = new ClaimFormService()
-
-  const errorOf = (schema: Schema, value: unknown) => {
-    try {
-      schema.validateSync(value)
-      return undefined
-    } catch (e) {
-      return (e as Error).message
-    }
-  }
 
   const claim = (claim: Partial<ClaimConfiguration>): ClaimConfiguration => ({
     id: 'nickname',
@@ -53,5 +44,51 @@ describe('ClaimFormService.getSignUpSchemaForClaim', () => {
       'Phone number must be in E.164 format (e.g. +15551234567)'
     )
     expect(errorOf(phone, '+33612345678')).toBeUndefined()
+  })
+})
+
+describe('ClaimFormService.getDrawnClaimIds', () => {
+  const service = new ClaimFormService()
+
+  const claim = (id: string, group: ClaimConfiguration['group'], required = false) => ({
+    id,
+    name: id,
+    type: 'string' as const,
+    required,
+    group
+  })
+
+  it('draws the claims split from the name rather than the name, unless it is required', () => {
+    const claims = [
+      claim('email', undefined),
+      claim('name', 'identity'),
+      claim('family_name', 'identity'),
+      claim('given_name', 'identity')
+    ]
+    expect(service.getDrawnClaimIds(claims)).toEqual(['email', 'given_name', 'family_name'])
+
+    claims[1] = claim('name', 'identity', true)
+    expect(service.getDrawnClaimIds(claims)).toEqual(['email', 'name'])
+  })
+
+  it('draws both the whole and its parts when both are required', () => {
+    expect(
+      service.getDrawnClaimIds([
+        claim('formatted', 'address', true),
+        claim('country', 'address', true)
+      ])
+    ).toEqual(['formatted', 'country'])
+  })
+
+  it('draws the name alone when nothing splits it', () => {
+    expect(service.getDrawnClaimIds([claim('name', 'identity')])).toEqual(['name'])
+  })
+
+  it('asks for no claim it draws no field for at sign-up', () => {
+    const schemas = service.getSignUpSchemasForClaimConfigs([
+      claim('name', 'identity'),
+      claim('given_name', 'identity')
+    ])
+    expect(Object.keys(schemas)).toEqual(['given_name'])
   })
 })

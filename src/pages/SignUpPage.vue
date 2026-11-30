@@ -11,7 +11,7 @@ import {
 } from '@/utils/VueUtils'
 import { signUpApiKey } from '@/client/api/SignUpApi'
 import ClaimsInputGroup from '@/components/claim/group/ClaimsInputGroup.vue'
-import { ClaimInputGroupOptions, claimFormServiceKey } from '@/services/ClaimFormService'
+import { claimFormServiceKey } from '@/services/ClaimFormService'
 import { getErrorMessage, getErrorMessageForProperties } from '@/client/ErrorApiResponse'
 import { useRoute, useRouter } from 'vue-router'
 import { SaAlert, SaButton, SaErrorSummary, SaFieldRequirements } from '@sympauthy/design'
@@ -67,13 +67,7 @@ const { busy, moveOn } = useSubmission(router, isSubmitting)
 
 // The fields in the order they are drawn, each named as the `id` of its control.
 const fields = computed(() => [
-  ...claimFormService
-    .getOptionsForClaimConfigs(signUpClaims.value)
-    .flatMap((options) =>
-      options instanceof ClaimInputGroupOptions
-        ? options.options.map((it) => it.claim.id)
-        : [options.getId()]
-    ),
+  ...claimFormService.getDrawnClaimIds(signUpClaims.value),
   ...(passwordEnabled.value ? ['password'] : [])
 ])
 
@@ -82,9 +76,13 @@ const { serverErrors, summary, summaryErrors, onFieldsFailed } = useFormErrors(
   fields
 )
 
+// Worded once per rule, and only ticked as the person types.
+const labelledPasswordRules = computed(() =>
+  passwordRules.value.map((rule) => ({ rule, label: getPasswordRuleLabel(rule) }))
+)
 const passwordRequirements = computed(() =>
-  passwordRules.value.map((rule) => ({
-    label: getPasswordRuleLabel(rule),
+  labelledPasswordRules.value.map(({ rule, label }) => ({
+    label,
     met: isPasswordRuleMet(rule, values.password)
   }))
 )
@@ -97,13 +95,13 @@ const submit = handleSubmit(
       return
     }
     // An error the server answers under a field stands there; any other is the alert's.
-    const fieldErrors = Object.fromEntries(
-      Object.entries(getErrorMessageForProperties(result) ?? {}).filter(([field]) =>
-        fields.value.includes(field)
-      )
-    )
-    if (Object.keys(fieldErrors).length > 0) {
-      onFieldsFailed(fieldErrors)
+    const propertyErrors = Object.entries(getErrorMessageForProperties(result) ?? {})
+    const fieldErrors = propertyErrors.filter(([field]) => fields.value.includes(field))
+    const otherErrors = propertyErrors.filter(([field]) => !fields.value.includes(field))
+    if (fieldErrors.length > 0) {
+      onFieldsFailed(Object.fromEntries(fieldErrors))
+      // The general description only restates the fields' errors, which stand under them.
+      errorMessage.value = otherErrors.map(([, message]) => message).join(' ') || undefined
     } else {
       serverErrors.value = {}
       errorMessage.value = getErrorMessage(result)

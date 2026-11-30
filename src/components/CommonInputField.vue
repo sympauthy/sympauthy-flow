@@ -23,14 +23,16 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 // On a form checking its fields as the person leaves them, the form checks a field as it is typed
-// into only while it shows an error, which `useCheckedOnLeave` does.
-const checkedOnLeave = inject(checkedOnLeaveKey, false)
+// into only while it shows an error, which `useFormErrors` does.
+const checkedOnLeave = inject(checkedOnLeaveKey, undefined)
 
 const {
   value,
   errorMessage: validationErrorMessage,
   handleBlur
-} = useField<string>(() => props.name, undefined, { validateOnValueUpdate: !checkedOnLeave })
+} = useField<string>(() => props.name, undefined, {
+  validateOnValueUpdate: checkedOnLeave === undefined
+})
 
 const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
 
@@ -41,7 +43,11 @@ function onFocusOut(event: FocusEvent) {
   if (control.value?.contains(event.relatedTarget as Node | null)) {
     return
   }
-  handleBlur(event, checkedOnLeave)
+  if (checkedOnLeave) {
+    checkedOnLeave.afterPress(() => handleBlur(event, true))
+  } else {
+    handleBlur(event)
+  }
 }
 
 function onMouseDown(event: MouseEvent) {

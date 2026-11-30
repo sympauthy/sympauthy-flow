@@ -1,11 +1,31 @@
-import { computed, type InjectionKey, nextTick, provide, ref, type Ref, watch } from 'vue'
+import {
+  computed,
+  type InjectionKey,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  type Ref,
+  watch
+} from 'vue'
 import type { SaErrorSummaryError } from '@sympauthy/design'
 
+/** A form checking its fields as the person leaves them, rather than as they type. */
+export interface CheckedOnLeave {
+  /**
+   * Run [check], the check of a field just left, once the mouse press that left it is over: the
+   * error it draws moves what is under the pointer, and would otherwise take the click the press
+   * was for.
+   */
+  afterPress(check: () => void): void
+}
+
 /**
- * Whether the form a field is in checks it as the person leaves it, rather than as they type.
- * `useFormErrors` provides it, and `CommonInputField` reads it.
+ * The form a field is in, when it checks its fields as the person leaves them. `useFormErrors`
+ * provides it, and `CommonInputField` reads it.
  */
-export const checkedOnLeaveKey: InjectionKey<boolean> = Symbol('checkedOnLeave')
+export const checkedOnLeaveKey: InjectionKey<CheckedOnLeave> = Symbol('checkedOnLeave')
 
 /** A form of more fields than this leads with an error summary once it fails. */
 const MAX_FIELDS_WITHOUT_SUMMARY = 3
@@ -36,7 +56,38 @@ export interface FocusableSummary {
  * its control.
  */
 export function useFormErrors(form: ValidatedForm, fields: Ref<Array<string>>) {
-  provide(checkedOnLeaveKey, true)
+  // A mouse press takes the focus out of a field as it goes down, and clicks as it comes up.
+  let pressing = false
+  let checksAfterPress: Array<() => void> = []
+  const onPointerDown = (event: PointerEvent) => {
+    pressing = event.pointerType === 'mouse'
+  }
+  const onPointerUp = () => {
+    pressing = false
+    const checks = checksAfterPress
+    checksAfterPress = []
+    // Once the click the release makes has been dispatched.
+    setTimeout(() => checks.forEach((check) => check()))
+  }
+  onMounted(() => {
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('pointerup', onPointerUp, true)
+    document.addEventListener('pointercancel', onPointerUp, true)
+  })
+  onBeforeUnmount(() => {
+    document.removeEventListener('pointerdown', onPointerDown, true)
+    document.removeEventListener('pointerup', onPointerUp, true)
+    document.removeEventListener('pointercancel', onPointerUp, true)
+  })
+  provide(checkedOnLeaveKey, {
+    afterPress(check) {
+      if (pressing) {
+        checksAfterPress.push(check)
+      } else {
+        check()
+      }
+    }
+  })
 
   /** The errors the server answered under the fields, by field. */
   const serverErrors = ref<Record<string, string>>({})
@@ -113,6 +164,10 @@ export function useFormErrors(form: ValidatedForm, fields: Ref<Array<string>>) {
   function onFieldsFailed(errors?: Record<string, string>) {
     if (errors) {
       serverErrors.value = errors
+    }
+    // With no field showing an error, there is nothing to list, and nothing to focus.
+    if (shownErrors.value.length === 0) {
+      return
     }
     summaryShown.value = true
     void focusFailure()

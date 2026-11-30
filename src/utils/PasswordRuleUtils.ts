@@ -28,9 +28,12 @@ export function getPasswordRules(
   })
 }
 
-/** Return the length of the password as the server counts it, in Unicode code points. */
+/**
+ * Return the length of the password as the server counts it: in Unicode code points, once put in
+ * Normalization Form C, so that an accent typed as a letter and a combining mark counts once.
+ */
 export function getPasswordLength(password: string): number {
-  return Array.from(password).length
+  return Array.from(password.normalize('NFC')).length
 }
 
 /**

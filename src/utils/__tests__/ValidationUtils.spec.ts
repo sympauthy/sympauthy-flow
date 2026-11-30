@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chosenPasswordSchema, isEmailAddress } from '@/utils/ValidationUtils'
+import { errorOf } from '@/__tests__/ValidationHelpers'
 
 describe('isEmailAddress', () => {
   it('accepts one @ between two parts', () => {
@@ -22,15 +23,6 @@ describe('isEmailAddress', () => {
 })
 
 describe('chosenPasswordSchema', () => {
-  const errorOf = (schema: ReturnType<typeof chosenPasswordSchema>, value: unknown) => {
-    try {
-      schema.validateSync(value)
-      return undefined
-    } catch (e) {
-      return (e as Error).message
-    }
-  }
-
   const schema = chosenPasswordSchema([
     { code: 'min_length', value: 15 },
     { code: 'max_length', value: 64 }
