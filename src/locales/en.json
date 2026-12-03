@@ -55,10 +55,6 @@
     "required": "Fill in this field",
     "password_required": "Choose a password"
   },
-  "media": {
-    "email": "email",
-    "sms": "SMS"
-  },
   "pages": {
     "base": {
       "tagline": "A simple, self-hosted and open source OAuth 2/OpenID authorization server.",
@@ -107,16 +103,25 @@
       "updating": "Updating..."
     },
     "validate_claims": {
-      "title": "Before you continue",
-      "description": {
-        "1": "Some validation codes may need to be sent to you to verify the correctness of the information you completed previously.",
-        "2": "Enter the code you have received by {0}:"
+      "title": {
+        "email": "Check your email",
+        "sms": "Check your phone",
+        "other": "Enter your code"
       },
+      "description": {
+        "email": "We sent a code to your email address. Enter it to confirm this address.",
+        "sms": "We sent a code to your phone number. Enter it to confirm this number."
+      },
+      "incomplete": "Enter all {count} digits of the code",
       "resend": {
-        "description": "You did not receive the code ?",
-        "waiting": "Wait {0}.",
-        "action": "Resend the code",
-        "resending": "Waiting for the code to be sent..."
+        "waiting": "Didn't get it? Resend in {time}",
+        "action": "Didn't get it? {action}",
+        "action_spam": "Didn't get it? Check your spam folder, or {action}",
+        "button": "Resend code",
+        "resending": "Sending a new code...",
+        "sent": "We sent a new code.",
+        "sent_waiting": "{sent} Resend again in {time}",
+        "sent_action": "{sent} {action}"
       },
       "submit": "Verify",
       "submitting": "Verifying..."
