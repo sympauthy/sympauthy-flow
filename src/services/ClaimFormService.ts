@@ -40,6 +40,21 @@ const GROUP_CLAIMS: Record<ClaimGroup, { whole: string; parts: Array<string> }> 
   }
 }
 
+/**
+ * Whether a claim of a group is drawn whatever the rest of the group: a required one must be filled
+ * in, and a locked one shows the person the value the invitation sets.
+ */
+function isAlwaysDrawn(claim: ClaimConfiguration): boolean {
+  return claim.required || claim.locked === true
+}
+
+/** A claim as a step answers it: the value it holds or is locked to, and the one suggested. */
+export type ClaimWithValues = ClaimConfiguration & {
+  collected?: boolean
+  value?: string | null
+  suggested_value?: string | null
+}
+
 export class ClaimInputGroupOptions implements ClaimInputOptions {
   constructor(
     readonly group: ClaimGroup,
@@ -56,26 +71,26 @@ export class ClaimInputGroupOptions implements ClaimInputOptions {
 
   /**
    * Whether the claim standing for the whole group is drawn: when it is collectable, and either
-   * required or none of the claims it is split into is collectable.
+   * required, locked, or none of the claims it is split into is collectable.
    */
   isWholeDrawn(): boolean {
     const whole = this.getClaimOptions(GROUP_CLAIMS[this.group].whole)
     if (whole === undefined) {
       return false
     }
-    return whole.claim.required || this.getPartOptions().length === 0
+    return isAlwaysDrawn(whole.claim) || this.getPartOptions().length === 0
   }
 
   /**
    * Whether the claims the group is split into are drawn: when one of them is collectable, and either
-   * one of them is required or the whole is not drawn.
+   * one of them is required or locked, or the whole is not drawn.
    */
   arePartsDrawn(): boolean {
     const parts = this.getPartOptions()
     if (parts.length === 0) {
       return false
     }
-    return parts.some((it) => it.claim.required) || !this.isWholeDrawn()
+    return parts.some((it) => isAlwaysDrawn(it.claim)) || !this.isWholeDrawn()
   }
 
   /** Return the claims the group draws a field for, in the order they are drawn. */
@@ -100,6 +115,32 @@ export class ClaimFormService {
    */
   getSchemasForClaimConfigs(claims: Array<ClaimConfiguration>): Record<string, Schema> {
     return this.getSchemas(claims, (claim) => this.getSchemaForClaim(claim))
+  }
+
+  /**
+   * Return the claims as they are drawn: a claim answered locked without a value is drawn editable,
+   * since an empty field the person cannot change could never be filled in.
+   */
+  dropLocksWithoutValue<T extends ClaimWithValues>(claims: Array<T>): Array<T> {
+    return claims.map((claim) =>
+      claim.locked && claim.value == null ? { ...claim, locked: false } : claim
+    )
+  }
+
+  /**
+   * Return the value each claim's field starts with: the value a locked claim is locked to, which it
+   * is offered no other to replace, then the value a collected claim holds, then the suggested one.
+   */
+  getInitialValues(claims: Array<ClaimWithValues>): Record<string, string> {
+    const initialValues: Record<string, string> = {}
+    for (const claim of claims) {
+      if ((claim.locked || claim.collected) && claim.value != null) {
+        initialValues[claim.id] = claim.value
+      } else if (!claim.locked && claim.suggested_value != null) {
+        initialValues[claim.id] = claim.suggested_value
+      }
+    }
+    return initialValues
   }
 
   /**

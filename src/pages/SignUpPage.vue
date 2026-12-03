@@ -136,18 +136,12 @@ onMounted(async () => {
       await redirectOrPush(router, response.content.redirect_url)
       return
     }
-    const identifierClaims = response.content.password?.identifier_claims ?? []
-    signUpClaims.value = identifierClaims
-    // A claim the invitation locks is drawn filled in with its value, and sent with the form as it is.
-    // Not checked yet: the person has filled in nothing.
-    setValues(
-      Object.fromEntries(
-        identifierClaims
-          .filter((claim) => claim.locked && claim.value !== undefined)
-          .map((claim) => [claim.id, claim.value])
-      ),
-      false
+    const identifierClaims = claimFormService.dropLocksWithoutValue(
+      response.content.password?.identifier_claims ?? []
     )
+    signUpClaims.value = identifierClaims
+    // Not checked yet: the person has filled in nothing.
+    setValues(claimFormService.getInitialValues(identifierClaims), false)
     passwordEnabled.value = response.content.password != null
     passwordRules.value = getPasswordRules(response.content.password?.password_rules)
     signInRedirectUrl.value = response.content.sign_in_redirect_url

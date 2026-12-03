@@ -49,20 +49,10 @@ const loadClaims = async () => {
   const response = await claimApi.fetchClaims()
   if (response instanceof SuccessApiResponse) {
     if (response.content.claims !== undefined) {
-      const claims = response.content.claims
+      const claims = claimFormService.dropLocksWithoutValue(response.content.claims)
       claimConfigs.value = claims
       cancelUrl.value = response.content.cancel_url
-
-      const initialValues: Record<string, string | undefined> = {}
-      for (const claim of claims) {
-        // A claim the invitation locks holds its value, and is offered no other.
-        if ((claim.collected || claim.locked) && claim.value !== undefined) {
-          initialValues[claim.id] = claim.value
-        } else if (!claim.locked && claim.suggested_value !== undefined) {
-          initialValues[claim.id] = claim.suggested_value
-        }
-      }
-      setValues(initialValues)
+      setValues(claimFormService.getInitialValues(claims))
     } else if (response.content.redirect_url !== undefined) {
       await redirectOrPush(router, response.content.redirect_url)
     }

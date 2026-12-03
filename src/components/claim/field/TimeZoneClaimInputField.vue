@@ -13,16 +13,13 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 interface Props {
   options: ClaimInputFieldOptions
   errorMessage?: string
-  hint?: string
   disabled?: boolean
   loading?: boolean
-  locked?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  loading: false,
-  locked: false
+  loading: false
 })
 
 const { t } = useI18n()
@@ -60,7 +57,10 @@ const filteredTimeZones = computed(() => {
 })
 
 onMounted(async () => {
-  await loadTimeZones()
+  // A locked time zone never opens its picker, so it has no list to show.
+  if (!props.options.claim.locked) {
+    await loadTimeZones()
+  }
 })
 </script>
 
@@ -68,11 +68,9 @@ onMounted(async () => {
   <common-select
     :disabled="disabled"
     :error-message="errorMessage"
-    :hint="hint"
     :label="options.claim.name"
     :loading="loading"
     :name="options.claim.id"
-    :locked="locked"
   >
     <template v-slot:default="{ select, cancel }">
       <search-card
