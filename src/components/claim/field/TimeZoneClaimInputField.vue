@@ -1,32 +1,46 @@
 <script lang="ts" setup>
-import CommonSelect from '@/components/CommonSelect.vue'
 import type { ClaimInputFieldOptions } from '@/services/ClaimFormService'
+import { SaCombobox, SaField, SaSkeleton } from '@sympauthy/design'
+import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { injectRequired } from '@/utils/VueUtils'
 import { timeZoneApiKey } from '@/client/api/TimeZoneApi'
 import type { TimeZoneResource } from '@/client/model/TimeZoneResource'
-import SearchCard from '@/components/card/SearchCard.vue'
-import SearchCardItem from '@/components/card/SearchCardItem.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
+import { getDeviceTimeZone, toTimeZoneOption, toTimeZoneOptions } from '@/utils/TimeZoneUtils'
 
 interface Props {
   options: ClaimInputFieldOptions
   errorMessage?: string
+  /** A line under the field, for what its label does not say. */
+  hint?: string
   disabled?: boolean
   loading?: boolean
+  /** Draws a value the person reads and cannot change, marked with a lock: the list does not open. */
+  locked?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  loading: false
+  loading: false,
+  locked: false
 })
 
 const { t } = useI18n()
 const timeZoneApi = injectRequired(timeZoneApiKey)
 
+// we don't provide any rules here because we are using form-level validation
+// https://vee-validate.logaretm.com/v4/guide/validation#form-level-validation
+const {
+  value,
+  errorMessage: validationErrorMessage,
+  handleChange
+} = useField<string | undefined>(() => props.options.claim.id)
+
+const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
+
 const isLoadingTimeZones = ref(false)
-const search = ref<string | undefined>(undefined)
 const timeZones = ref<Array<TimeZoneResource>>([])
 
 const loadTimeZones = async () => {
@@ -41,56 +55,47 @@ const loadTimeZones = async () => {
   isLoadingTimeZones.value = false
 }
 
-// The IANA names write a space as an underscore: a person searches for "new york", not "New_York".
-const normalizeForSearch = (value: string) => value.toLowerCase().replaceAll('_', ' ')
-
-const filteredTimeZones = computed(() => {
-  const searchedValue = search.value
-  if (searchedValue === undefined) {
-    return timeZones.value
+const timeZoneOptions = computed(() => {
+  const options = toTimeZoneOptions(timeZones.value)
+  // The field shows the chosen option: a value the list lacks, as a locked one whose list is never
+  // loaded, is listed on its own so that it is still shown.
+  const chosen = value.value
+  if (chosen && !options.some((it) => it.value === chosen)) {
+    return [toTimeZoneOption({ id: chosen }), ...options]
   }
-  const normalizedValue = normalizeForSearch(searchedValue)
-  return timeZones.value?.filter(
-    (it) =>
-      normalizeForSearch(it.id).includes(normalizedValue) || it.offset.includes(normalizedValue)
-  )
+  return options
 })
 
+const deviceTimeZone = getDeviceTimeZone()
+
 onMounted(async () => {
-  // A locked time zone never opens its picker, so it has no list to show.
-  if (!props.options.claim.locked) {
+  // A locked time zone never opens its list, so it has no list to show.
+  if (!props.locked) {
     await loadTimeZones()
   }
 })
 </script>
 
 <template>
-  <common-select
-    :disabled="disabled"
-    :error-message="errorMessage"
-    :label="options.claim.name"
-    :loading="loading"
-    :name="options.claim.id"
-  >
-    <template v-slot:default="{ select, cancel }">
-      <search-card
-        v-model="search"
-        :placeholder="t('components.tz_claim_input_field.placeholder')"
-        @close="cancel"
-      >
-        <search-card-item
-          v-for="timeZone in filteredTimeZones"
-          :key="timeZone.id"
-          @click="select(timeZone.id)"
-        >
-          {{ timeZone.id }}
-        </search-card-item>
-        <p v-if="search && filteredTimeZones.length === 0" class="p-3 text-center text-gray-500">
-          {{ t('components.tz_claim_input_field.no_match') }}
-        </p>
-      </search-card>
-    </template>
-  </common-select>
+  <sa-field :error="error" :for="options.claim.id" :hint="hint" :label="options.claim.name">
+    <sa-combobox
+      v-if="!loading && !isLoadingTimeZones"
+      :id="options.claim.id"
+      :disabled="disabled"
+      :invalid="error !== undefined"
+      :locked="locked"
+      :model-value="value ?? ''"
+      :options="timeZoneOptions"
+      :placeholder="t('components.tz_claim_input_field.placeholder')"
+      :search-placeholder="t('components.tz_claim_input_field.search')"
+      :suggested-label="t('components.tz_claim_input_field.suggested')"
+      :suggested-value="deviceTimeZone"
+      @update:model-value="handleChange"
+    />
+    <div v-else class="sa-control flex flex-col justify-center">
+      <sa-skeleton class="h-4 max-w-[40%]" />
+    </div>
+  </sa-field>
 </template>
 
 <style scoped></style>
