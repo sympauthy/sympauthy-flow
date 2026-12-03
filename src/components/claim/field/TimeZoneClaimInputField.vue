@@ -13,13 +13,16 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 interface Props {
   options: ClaimInputFieldOptions
   errorMessage?: string
+  hint?: string
   disabled?: boolean
   loading?: boolean
+  locked?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  loading: false
+  loading: false,
+  locked: false
 })
 
 const { t } = useI18n()
@@ -65,9 +68,11 @@ onMounted(async () => {
   <common-select
     :disabled="disabled"
     :error-message="errorMessage"
+    :hint="hint"
     :label="options.claim.name"
     :loading="loading"
     :name="options.claim.id"
+    :locked="locked"
   >
     <template v-slot:default="{ select, cancel }">
       <search-card

@@ -10,8 +10,12 @@ interface Props {
   type: 'text' | 'password' | 'date' | 'tel'
   autocomplete?: string
   errorMessage?: string
+  /** A line under the field, for what its label does not say. */
+  hint?: string
   disabled?: boolean
   loading?: boolean
+  /** Draws a value the person reads, keeps in the form and cannot change, marked with a lock. */
+  locked?: boolean
   /** Draws a password with show and hide, for a password the person is not asked to type twice. */
   revealable?: boolean
 }
@@ -19,6 +23,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   loading: false,
+  locked: false,
   revealable: false
 })
 
@@ -60,7 +65,7 @@ function onMouseDown(event: MouseEvent) {
 </script>
 
 <template>
-  <sa-field :error="error" :for="name" :label="label ?? ''">
+  <sa-field :error="error" :for="name" :hint="hint" :label="label ?? ''">
     <div v-if="!loading" ref="control" @focusout="onFocusOut" @mousedown="onMouseDown">
       <sa-password-input
         v-if="revealable"
@@ -78,6 +83,7 @@ function onMouseDown(event: MouseEvent) {
         :autocomplete="autocomplete"
         :disabled="disabled"
         :invalid="error !== undefined"
+        :locked="locked"
         :name="name"
         :type="type"
       />

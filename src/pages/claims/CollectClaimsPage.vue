@@ -55,9 +55,10 @@ const loadClaims = async () => {
 
       const initialValues: Record<string, string | undefined> = {}
       for (const claim of claims) {
-        if (claim.collected && claim.value !== undefined) {
+        // A claim the invitation locks holds its value, and is offered no other.
+        if ((claim.collected || claim.locked) && claim.value !== undefined) {
           initialValues[claim.id] = claim.value
-        } else if (claim.suggested_value !== undefined) {
+        } else if (!claim.locked && claim.suggested_value !== undefined) {
           initialValues[claim.id] = claim.suggested_value
         }
       }

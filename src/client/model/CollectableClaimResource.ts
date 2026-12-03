@@ -7,7 +7,10 @@ import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
  * Carries everything needed to render and validate the input field:
  * `id`, `required`, `name`, `type` and an optional `group`.
  */
-export type CollectableClaimResource = ClaimConfiguration
+export type CollectableClaimResource = ClaimConfiguration & {
+  /** The value the invitation locks the claim to; present only where `locked` is true. */
+  value?: string
+}
 
 export const collectableClaimResourceSchema: JSONSchemaType<CollectableClaimResource> = {
   type: 'object',
@@ -28,6 +31,14 @@ export const collectableClaimResourceSchema: JSONSchemaType<CollectableClaimReso
     group: {
       type: 'string',
       enum: ['identity', 'address'],
+      nullable: true
+    },
+    locked: {
+      type: 'boolean',
+      nullable: true
+    },
+    value: {
+      type: 'string',
       nullable: true
     }
   },

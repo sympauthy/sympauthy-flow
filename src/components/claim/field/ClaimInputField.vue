@@ -4,6 +4,7 @@ import StringClaimInputField from '@/components/claim/field/StringClaimInputFiel
 import TimeZoneClaimInputField from '@/components/claim/field/TimeZoneClaimInputField.vue'
 import DateClaimInputField from '@/components/claim/field/DateClaimInputField.vue'
 import PhoneNumberClaimInputField from '@/components/claim/field/PhoneNumberClaimInputField.vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   options: ClaimInputFieldOptions
@@ -17,7 +18,12 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false
 })
 
+const { t } = useI18n()
+
 const type = props.options.claim.type
+// A claim the invitation locks is the person's to read, not to change: the hint says why.
+const locked = props.options.claim.locked === true
+const hint = locked ? t('components.claim_input_field.locked') : undefined
 </script>
 
 <template>
@@ -25,8 +31,10 @@ const type = props.options.claim.type
     <string-claim-input-field
       :disabled="disabled"
       :error-message="errorMessage"
+      :hint="hint"
       :loading="loading"
       :options="options"
+      :locked="locked"
       v-bind="$attrs"
     />
   </template>
@@ -34,8 +42,10 @@ const type = props.options.claim.type
     <time-zone-claim-input-field
       :disabled="disabled"
       :error-message="errorMessage"
+      :hint="hint"
       :loading="loading"
       :options="options"
+      :locked="locked"
       v-bind="$attrs"
     />
   </template>
@@ -43,8 +53,10 @@ const type = props.options.claim.type
     <date-claim-input-field
       :disabled="disabled"
       :error-message="errorMessage"
+      :hint="hint"
       :loading="loading"
       :options="options"
+      :locked="locked"
       v-bind="$attrs"
     />
   </template>
@@ -52,8 +64,10 @@ const type = props.options.claim.type
     <phone-number-claim-input-field
       :disabled="disabled"
       :error-message="errorMessage"
+      :hint="hint"
       :loading="loading"
       :options="options"
+      :locked="locked"
       v-bind="$attrs"
     />
   </template>

@@ -38,6 +38,10 @@ export const claimValueResourceSchema: JSONSchemaType<ClaimValueResource> = {
     suggested_value: {
       type: ['string'],
       nullable: true
+    },
+    locked: {
+      type: ['boolean'],
+      nullable: true
     }
   },
   required: ['id', 'required', 'name', 'type', 'collected'],
