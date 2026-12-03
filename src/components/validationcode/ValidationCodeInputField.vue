@@ -2,7 +2,7 @@
 import { computed, onMounted, useId, watch } from 'vue'
 import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
-import { ExclamationCircleIcon } from '@heroicons/vue/20/solid'
+import { SaFieldError } from '@sympauthy/design'
 import { isStringNotEmpty } from '@/utils/StringUtils.ts'
 
 interface Props {
@@ -306,14 +306,12 @@ watch(value, (newValue: string, oldValue: string) => {
         />
       </template>
     </div>
-    <!-- The icon sets an error apart at a glance, as under a field of the design system. -->
-    <p
+    <!-- No field holds the boxes, so the line carries the id their aria-describedby names. -->
+    <SaFieldError
       v-if="hasErrorMessage"
       :id="errorMessageId"
-      class="flow-small flex w-full gap-1 pt-1.5 text-danger"
-    >
-      <ExclamationCircleIcon class="mt-0.5 size-4 shrink-0" />
-      <span>{{ errorMessage }}</span>
-    </p>
+      :message="errorMessage ?? ''"
+      class="pt-1.5"
+    />
   </div>
 </template>
