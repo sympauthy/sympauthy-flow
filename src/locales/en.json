@@ -21,6 +21,9 @@
     "provider_button": {
       "continue_with": "Continue with {0}"
     },
+    "claim_input_field": {
+      "locked": "Set by your invitation."
+    },
     "claims_input_group": {
       "identity": "Identity",
       "address": "Address"

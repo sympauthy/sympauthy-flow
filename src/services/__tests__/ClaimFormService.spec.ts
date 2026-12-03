@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ClaimFormService } from '@/services/ClaimFormService'
+import { ClaimFormService, type ClaimWithValues } from '@/services/ClaimFormService'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
 import { errorOf } from '@/__tests__/ValidationHelpers'
 
@@ -84,11 +84,75 @@ describe('ClaimFormService.getDrawnClaimIds', () => {
     expect(service.getDrawnClaimIds([claim('name', 'identity')])).toEqual(['name'])
   })
 
+  it('draws the claims split from the name when one is locked, though the name is required', () => {
+    const givenName = { ...claim('given_name', 'identity'), locked: true }
+    expect(
+      service.getDrawnClaimIds([
+        claim('name', 'identity', true),
+        givenName,
+        claim('family_name', 'identity')
+      ])
+    ).toEqual(['name', 'given_name', 'family_name'])
+  })
+
+  it('draws the name when it is locked, though a claim split from it is required', () => {
+    const name = { ...claim('name', 'identity'), locked: true }
+    expect(service.getDrawnClaimIds([name, claim('given_name', 'identity', true)])).toEqual([
+      'name',
+      'given_name'
+    ])
+  })
+
   it('asks for no claim it draws no field for at sign-up', () => {
     const schemas = service.getSignUpSchemasForClaimConfigs([
       claim('name', 'identity'),
       claim('given_name', 'identity')
     ])
     expect(Object.keys(schemas)).toEqual(['given_name'])
+  })
+})
+
+describe('ClaimFormService locked claims', () => {
+  const service = new ClaimFormService()
+
+  const claim = (id: string, values: Partial<ClaimWithValues> = {}): ClaimWithValues => ({
+    id,
+    name: id,
+    type: 'string' as const,
+    required: false,
+    ...values
+  })
+
+  it('starts a locked claim with its value, and offers it no suggestion', () => {
+    expect(
+      service.getInitialValues([
+        claim('email', { locked: true, value: 'jane@enterprise.com' }),
+        claim('given_name', {
+          locked: true,
+          collected: true,
+          value: 'Jane',
+          suggested_value: 'Janet'
+        })
+      ])
+    ).toEqual({ email: 'jane@enterprise.com', given_name: 'Jane' })
+  })
+
+  it('starts a collected claim with its value, and any other with its suggestion', () => {
+    expect(
+      service.getInitialValues([
+        claim('given_name', { collected: true, value: 'Jane', suggested_value: 'Janet' }),
+        claim('family_name', { collected: false, suggested_value: 'Doe' }),
+        claim('nickname', { collected: false, value: null, suggested_value: null })
+      ])
+    ).toEqual({ given_name: 'Jane', family_name: 'Doe' })
+  })
+
+  it('draws a claim locked without a value editable', () => {
+    const claims = service.dropLocksWithoutValue([
+      claim('email', { locked: true }),
+      claim('phone_number', { locked: true, value: null }),
+      claim('preferred_username', { locked: true, value: 'jane' })
+    ])
+    expect(claims.map((it) => it.locked)).toEqual([false, false, true])
   })
 })

@@ -7,4 +7,9 @@ export interface ClaimConfiguration {
   name: string
   type: ClaimType
   group?: ClaimGroup
+  /**
+   * Whether the invitation the flow was started with locks the claim: it is drawn read-only, filled in
+   * with the value the step answers.
+   */
+  locked?: boolean
 }

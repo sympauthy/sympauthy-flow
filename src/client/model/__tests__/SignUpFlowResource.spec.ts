@@ -33,4 +33,24 @@ describe('signUpFlowResourceSchema', () => {
       })
     ).toBe(false)
   })
+
+  it('accepts an identifier claim locked to the value the invitation pre-assigns', () => {
+    expect(
+      validate({
+        password: {
+          identifier_claims: [
+            {
+              id: 'email',
+              required: true,
+              name: 'Email',
+              type: 'email',
+              locked: true,
+              value: 'jane@enterprise.com'
+            },
+            { id: 'preferred_username', required: true, name: 'Username', type: 'string' }
+          ]
+        }
+      })
+    ).toBe(true)
+  })
 })

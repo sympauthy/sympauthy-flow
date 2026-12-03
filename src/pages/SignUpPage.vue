@@ -60,7 +60,7 @@ const validationSchema = computed(() => {
   return object(schema)
 })
 
-const { handleSubmit, isSubmitting, values, errors, validateField } = useForm({
+const { handleSubmit, isSubmitting, values, errors, validateField, setValues } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
@@ -136,7 +136,12 @@ onMounted(async () => {
       await redirectOrPush(router, response.content.redirect_url)
       return
     }
-    signUpClaims.value = response.content.password?.identifier_claims ?? []
+    const identifierClaims = claimFormService.dropLocksWithoutValue(
+      response.content.password?.identifier_claims ?? []
+    )
+    signUpClaims.value = identifierClaims
+    // Not checked yet: the person has filled in nothing.
+    setValues(claimFormService.getInitialValues(identifierClaims), false)
     passwordEnabled.value = response.content.password != null
     passwordRules.value = getPasswordRules(response.content.password?.password_rules)
     signInRedirectUrl.value = response.content.sign_in_redirect_url

@@ -57,7 +57,10 @@ const filteredTimeZones = computed(() => {
 })
 
 onMounted(async () => {
-  await loadTimeZones()
+  // A locked time zone never opens its picker, so it has no list to show.
+  if (!props.options.claim.locked) {
+    await loadTimeZones()
+  }
 })
 </script>
 

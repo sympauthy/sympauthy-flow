@@ -8,13 +8,18 @@ interface Props {
   label?: string
   value?: string
   errorMessage?: string
+  /** A line under the field, for what its label does not say. */
+  hint?: string
   disabled?: boolean
   loading?: boolean
+  /** Draws a value the person reads and cannot change, marked with a lock: the picker does not open. */
+  locked?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  loading: false
+  loading: false,
+  locked: false
 })
 
 // use `toRef` to create reactive references to `name` prop which is passed to `useField`
@@ -37,6 +42,9 @@ const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
 const open = ref(false)
 
 const openDialog = () => {
+  if (props.locked) {
+    return
+  }
   open.value = true
 }
 
@@ -51,11 +59,12 @@ const cancel = () => {
 </script>
 
 <template>
-  <sa-field :error="error" :for="props.name" :label="label ?? ''">
+  <sa-field :error="error" :for="props.name" :hint="hint" :label="label ?? ''">
     <sa-input
       :id="props.name"
       :disabled="disabled"
       :invalid="error !== undefined"
+      :locked="locked"
       :model-value="inputValue"
       readonly
       @click="openDialog"
