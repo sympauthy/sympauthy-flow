@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { SaSkeleton, SaField, SaInput, SaPasswordInput } from '@sympauthy/design'
+import { SaField, SaInput, SaPasswordInput } from '@sympauthy/design'
 import { useField } from 'vee-validate'
 import { computed, inject, ref } from 'vue'
 import { checkedOnLeaveKey } from '@/utils/FormUtils'
+import CommonFieldSkeleton from '@/components/CommonFieldSkeleton.vue'
 
 interface Props {
   name: string
@@ -88,9 +89,7 @@ function onMouseDown(event: MouseEvent) {
         :type="type"
       />
     </div>
-    <div v-else class="sa-control flex flex-col justify-center">
-      <sa-skeleton class="h-4 max-w-[40%]" />
-    </div>
+    <common-field-skeleton v-else />
     <template v-if="$slots.requirements" #requirements>
       <slot name="requirements" />
     </template>

@@ -31,7 +31,8 @@
     "tz_claim_input_field": {
       "placeholder": "Choose a time zone",
       "search": "Search for a city, region or offset",
-      "suggested": "From your device"
+      "suggested": "From your device",
+      "other": "Other"
     },
     "validation_code_input_field": {
       "label": "Validation code",

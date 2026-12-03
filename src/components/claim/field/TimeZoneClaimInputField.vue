@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { ClaimInputFieldOptions } from '@/services/ClaimFormService'
-import { SaCombobox, SaField, SaSkeleton } from '@sympauthy/design'
+import { SaCombobox, SaField } from '@sympauthy/design'
 import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
@@ -8,7 +8,16 @@ import { injectRequired } from '@/utils/VueUtils'
 import { timeZoneApiKey } from '@/client/api/TimeZoneApi'
 import type { TimeZoneResource } from '@/client/model/TimeZoneResource'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
-import { getDeviceTimeZone, toTimeZoneOption, toTimeZoneOptions } from '@/utils/TimeZoneUtils'
+import { getLocale } from '@/i18n'
+import CommonFieldSkeleton from '@/components/CommonFieldSkeleton.vue'
+import {
+  findTimeZoneOption,
+  getDeviceTimeZone,
+  getTimeZoneOffset,
+  insertTimeZoneOption,
+  toTimeZoneOption,
+  toTimeZoneOptions
+} from '@/utils/TimeZoneUtils'
 
 interface Props {
   options: ClaimInputFieldOptions
@@ -40,36 +49,44 @@ const {
 
 const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
 
-const isLoadingTimeZones = ref(false)
+// A locked time zone never opens its list, so it has no list to load. Any other is loading from its
+// first draw, so that the combobox is not drawn before it.
+const isLoadingTimeZones = ref(!props.locked)
 const timeZones = ref<Array<TimeZoneResource>>([])
 
 const loadTimeZones = async () => {
-  if (isLoadingTimeZones.value) return
-  isLoadingTimeZones.value = true
-
-  const response = await timeZoneApi.fetchTimeZones(props.options.claim.id)
-  if (response instanceof SuccessApiResponse) {
-    timeZones.value = response.content
+  try {
+    const response = await timeZoneApi.fetchTimeZones(props.options.claim.id)
+    if (response instanceof SuccessApiResponse) {
+      timeZones.value = response.content
+    }
+  } finally {
+    isLoadingTimeZones.value = false
   }
-
-  isLoadingTimeZones.value = false
 }
 
+const collator = new Intl.Collator(getLocale())
+const otherLabel = t('components.tz_claim_input_field.other')
+
+// Sorted once, as the list loads, rather than each time a time zone is chosen.
+const listedOptions = computed(() => toTimeZoneOptions(timeZones.value, otherLabel, collator))
+
 const timeZoneOptions = computed(() => {
-  const options = toTimeZoneOptions(timeZones.value)
   // The field shows the chosen option: a value the list lacks, as a locked one whose list is never
-  // loaded, is listed on its own so that it is still shown.
+  // loaded, is listed at its place, with the offset the browser knows for it.
   const chosen = value.value
-  if (chosen && !options.some((it) => it.value === chosen)) {
-    return [toTimeZoneOption({ id: chosen }), ...options]
+  if (!chosen || listedOptions.value.some((it) => it.value === chosen)) {
+    return listedOptions.value
   }
-  return options
+  const option = toTimeZoneOption({ id: chosen, offset: getTimeZoneOffset(chosen) }, otherLabel)
+  return insertTimeZoneOption(listedOptions.value, option, collator)
 })
 
 const deviceTimeZone = getDeviceTimeZone()
+// The list may name the device's time zone by another of its names.
+const suggestedTimeZone = computed(() => findTimeZoneOption(listedOptions.value, deviceTimeZone))
 
 onMounted(async () => {
-  // A locked time zone never opens its list, so it has no list to show.
   if (!props.locked) {
     await loadTimeZones()
   }
@@ -89,12 +106,10 @@ onMounted(async () => {
       :placeholder="t('components.tz_claim_input_field.placeholder')"
       :search-placeholder="t('components.tz_claim_input_field.search')"
       :suggested-label="t('components.tz_claim_input_field.suggested')"
-      :suggested-value="deviceTimeZone"
+      :suggested-value="suggestedTimeZone"
       @update:model-value="handleChange"
     />
-    <div v-else class="sa-control flex flex-col justify-center">
-      <sa-skeleton class="h-4 max-w-[40%]" />
-    </div>
+    <common-field-skeleton v-else />
   </sa-field>
 </template>
 

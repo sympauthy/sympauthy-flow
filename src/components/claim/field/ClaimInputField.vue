@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false
 })
 
-// Each field passes `hint` and `locked` on to its control, which is its root.
+// Each field draws `hint` and `locked` on its control, taking them as props or through its root.
 const FIELDS: Record<ClaimType, Component> = {
   string: StringClaimInputField,
   email: StringClaimInputField,
