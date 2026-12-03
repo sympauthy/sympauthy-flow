@@ -4,6 +4,7 @@ import { ErrorApiResponse, makeErrorApiResponse } from '@/client/ErrorApiRespons
 import { getLocale, translateMessage } from '@/i18n'
 import type { Pinia } from 'pinia'
 import { useState } from '@/stores/StateStore'
+import { useServerClock } from '@/stores/ServerClockStore'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 
 export interface QueryOptions {
@@ -25,10 +26,12 @@ export interface JsonQueryOptions<T> {
 export class AbstractApi {
   private readonly ajv = new Ajv()
   private readonly state: (() => string) | undefined = undefined
+  private readonly serverClock: ReturnType<typeof useServerClock>
 
   constructor(pinia: Pinia) {
     const stateStore = useState(pinia)
     this.state = stateStore.state
+    this.serverClock = useServerClock(pinia)
   }
 
   async get<T>(
@@ -58,7 +61,9 @@ export class AbstractApi {
     const requestInit = await this.getRequestInit(method, options, postOptions)
 
     try {
-      return await fetch(url, requestInit)
+      const response = await fetch(url, requestInit)
+      this.serverClock.record(response)
+      return response
     } catch (error: any) {
       console.error(`Failed to fetch ${url}.`, error)
       return makeErrorApiResponse('api.unknown')

@@ -21,6 +21,7 @@ import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import { Temporal } from '@js-temporal/polyfill'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
 import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
+import { useServerClock } from '@/stores/ServerClockStore'
 
 // The boxes the page draws, whatever length the deployment sets for its codes.
 const codeLength = 6
@@ -29,6 +30,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const claimsValidationApi = injectRequired(claimsValidationApiKey)
+const serverClock = useServerClock()
 
 const isLoading = ref(false)
 const isResending = ref(false)
@@ -99,7 +101,10 @@ const resendLineKeypath = computed(() => {
 })
 
 const updateDurationToWaitBeforeResend = () => {
-  durationToWaitBeforeResend.value = getDurationToWaitBeforeResend(validationCode.value)
+  durationToWaitBeforeResend.value = getDurationToWaitBeforeResend(
+    validationCode.value,
+    serverClock.now()
+  )
 
   // Start interval if duration is not undefined and interval is not already running
   if (durationToWaitBeforeResend.value !== undefined && refreshInterval === undefined) {

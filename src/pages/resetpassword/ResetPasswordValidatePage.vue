@@ -15,6 +15,7 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import type { CollectableClaimResource } from '@/client/model/CollectableClaimResource'
 import { useResetPassword } from '@/stores/ResetPasswordStore'
+import { useServerClock } from '@/stores/ServerClockStore'
 import { getStateQueryParam } from '@/router'
 import { formatToHumanReadable, getDurationUntil } from '@/utils/DurationUtils'
 import { or } from '@/utils/StringUtils'
@@ -25,6 +26,7 @@ const route = useRoute()
 const router = useRouter()
 const resetPasswordApi = injectRequired(resetPasswordApiKey)
 const resetPassword = useResetPassword()
+const serverClock = useServerClock()
 
 const isResending = ref(false)
 
@@ -65,7 +67,7 @@ defineField('code', {
 })
 
 const updateDurationToWaitBeforeResend = () => {
-  durationToWaitBeforeResend.value = getDurationUntil(resendDate.value)
+  durationToWaitBeforeResend.value = getDurationUntil(resendDate.value, serverClock.now())
 
   // Start interval if duration is not undefined and interval is not already running
   if (
@@ -93,10 +95,11 @@ const onResend = async () => {
   try {
     const response = await resetPasswordApi.resendCode()
     if (response instanceof SuccessApiResponse) {
-      // A resend the server did not make changes nothing: the boxes keep what was typed.
+      // A resend the server did not make still says when one can be asked for: the page counts down
+      // to it again, and the boxes keep what was typed.
+      resendDate.value = response.content.resend_date
+      updateDurationToWaitBeforeResend()
       if (response.content.resent) {
-        resendDate.value = response.content.resend_date
-        updateDurationToWaitBeforeResend()
         resetForm()
       }
     } else {

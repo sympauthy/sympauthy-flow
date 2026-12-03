@@ -12,10 +12,13 @@ export type ValidationCodeResource = {
 /**
  * Return the duration to wait before resending the provided code is possible.
  * Return undefined if the code has no resend date or if the resend date is already passed.
+ * @param code
+ * @param now The server's date and time now, in UTC, which its resend date is reached by.
  */
 export const getDurationToWaitBeforeResend = (
-  code?: ValidationCodeResource
-): Temporal.Duration | undefined => getDurationUntil(code?.resend_date)
+  code: ValidationCodeResource | undefined,
+  now: Temporal.PlainDateTime
+): Temporal.Duration | undefined => getDurationUntil(code?.resend_date, now)
 
 export const validationCodeResourceSchema: JSONSchemaType<ValidationCodeResource> = {
   type: 'object',
