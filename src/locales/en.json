@@ -114,13 +114,14 @@
       },
       "incomplete": "Enter all {count} digits of the code",
       "resend": {
-        "description": "Didn't get it?",
-        "spam": "Check your spam folder, or",
-        "waiting": "Resend in {0}",
-        "action": "Resend code",
+        "waiting": "Didn't get it? Resend in {time}",
+        "action": "Didn't get it? {action}",
+        "action_spam": "Didn't get it? Check your spam folder, or {action}",
+        "button": "Resend code",
         "resending": "Sending a new code...",
         "sent": "We sent a new code.",
-        "waiting_again": "Resend again in {0}"
+        "sent_waiting": "{sent} Resend again in {time}",
+        "sent_action": "{sent} {action}"
       },
       "submit": "Verify",
       "submitting": "Verifying..."

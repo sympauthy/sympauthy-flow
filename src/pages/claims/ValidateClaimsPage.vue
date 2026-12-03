@@ -22,7 +22,7 @@ import {
 import { type SubmissionContext, useForm } from 'vee-validate'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { object, string } from 'yup'
-import { SaAlert, SaButton } from '@sympauthy/design'
+import { SaAlert, SaButton, SaSpinner } from '@sympauthy/design'
 import { useRoute, useRouter } from 'vue-router'
 import type { ClaimsValidationFlowResource } from '@/client/model/ClaimsValidationFlowResource.ts'
 import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
@@ -41,6 +41,8 @@ const isLoading = ref(false)
 const isResending = ref(false)
 // Set once a resend went through, so that the resend line says a new code was sent.
 const isResent = ref(false)
+// Set by a resend that went through alone, so that a screen reader is not told of one that did not.
+const announcesResent = ref(false)
 
 // The medium in the page's address words the page, the card shown while the step loads included.
 const media = route.query.media?.toString()
@@ -76,10 +78,36 @@ defineField('code', {
   validateOnModelUpdate: false
 })
 
-// A new code with no resend date can be asked for again at once: the line still says it was sent.
-const isResentWithoutResendDate = computed(
-  () => isResent.value && validationCode.value?.resend_date === undefined
+// Until its countdown ends; a new code with no resend date can be asked for again at once, and the
+// line still says it was sent.
+const showsResent = computed(
+  () =>
+    isResent.value &&
+    (durationToWaitBeforeResend.value !== undefined ||
+      validationCode.value?.resend_date === undefined)
 )
+
+const resendLineKeypath = computed(() => {
+  if (showsResent.value) {
+    return durationToWaitBeforeResend.value
+      ? 'pages.validate_claims.resend.sent_waiting'
+      : 'pages.validate_claims.resend.sent_action'
+  }
+  if (durationToWaitBeforeResend.value) {
+    return 'pages.validate_claims.resend.waiting'
+  }
+  return mediaKey === 'email'
+    ? 'pages.validate_claims.resend.action_spam'
+    : 'pages.validate_claims.resend.action'
+})
+
+/**
+ * Whether the focus has left every element but [element], which a disabled button may keep.
+ */
+const isFocusLost = (element?: HTMLElement) => {
+  const activeElement = document.activeElement
+  return activeElement === null || activeElement === document.body || activeElement === element
+}
 
 const updateDurationToWaitBeforeResend = () => {
   durationToWaitBeforeResend.value = getDurationToWaitBeforeResend(validationCode.value)
@@ -135,6 +163,7 @@ const onResend = async () => {
     return
   }
   isResending.value = true
+  announcesResent.value = false
   submitErrorMessage.value = undefined
 
   let resent = false
@@ -147,6 +176,7 @@ const onResend = async () => {
       if (response.content.resent && response.content.code !== undefined) {
         validationCode.value = response.content.code
         isResent.value = true
+        announcesResent.value = true
         updateDurationToWaitBeforeResend()
         resetForm()
         resent = true
@@ -158,8 +188,12 @@ const onResend = async () => {
     isResending.value = false
   }
 
-  // The button pressed is gone after a new code: the focus goes to where the new code is typed.
+  // The button pressed is gone after a new code: the focus goes to where the new code is typed. A
+  // person who put the focus elsewhere meanwhile keeps it there.
   await nextTick()
+  if (!isFocusLost()) {
+    return
+  }
   if (resent) {
     codeField.value?.focusFirst()
   } else {
@@ -174,6 +208,7 @@ const submit = handleSubmit(
         'Cannot submit validation code: validationCode is undefined. The server may have returned a redirect_url that was not handled.'
       )
       submitErrorMessage.value = t('common.unreachable_state')
+      refocusVerify = verifyHadFocus
       return
     }
     submitErrorMessage.value = undefined
@@ -215,12 +250,7 @@ watch(busy, async (isBusy) => {
   refocusVerify = false
   await nextTick()
   const verifyButtonElement = verifyButton.value?.$el as HTMLElement | undefined
-  const activeElement = document.activeElement
-  if (
-    activeElement === null ||
-    activeElement === document.body ||
-    activeElement === verifyButtonElement
-  ) {
+  if (isFocusLost(verifyButtonElement)) {
     verifyButtonElement?.focus()
   }
 })
@@ -286,63 +316,45 @@ onUnmounted(() => {
             </sa-button>
           </form>
 
-          <div class="flow-small flex flex-wrap items-center justify-center gap-x-1">
+          <div class="flow-small">
             <!-- Announced once as it appears; the countdown after it is not, as it counts. -->
             <span class="sr-only" role="status">
-              {{
-                isResent &&
-                !isResending &&
-                (durationToWaitBeforeResend || isResentWithoutResendDate)
-                  ? t('pages.validate_claims.resend.sent')
-                  : ''
-              }}
+              {{ announcesResent && showsResent ? t('pages.validate_claims.resend.sent') : '' }}
             </span>
 
-            <template v-if="!isResending">
-              <template
-                v-if="isResent && (durationToWaitBeforeResend || isResentWithoutResendDate)"
-              >
-                <span aria-hidden="true">{{ t('pages.validate_claims.resend.sent') }}</span>
-                <span v-if="durationToWaitBeforeResend" class="text-gray-500 tabular-nums">
-                  {{
-                    t('pages.validate_claims.resend.waiting_again', [
-                      formatToCountdown(durationToWaitBeforeResend)
-                    ])
-                  }}
-                </span>
-              </template>
-              <template v-else>
-                <span>{{ t('pages.validate_claims.resend.description') }}</span>
-                <span v-if="durationToWaitBeforeResend" class="text-gray-500 tabular-nums">
-                  {{
-                    t('pages.validate_claims.resend.waiting', [
-                      formatToCountdown(durationToWaitBeforeResend)
-                    ])
-                  }}
-                </span>
-                <span v-else-if="mediaKey === 'email'">
-                  {{ t('pages.validate_claims.resend.spam') }}
-                </span>
-              </template>
-            </template>
-
-            <!-- A button, not a link: a resend changes the screen, it does not navigate. -->
-            <sa-button
-              v-if="!durationToWaitBeforeResend"
-              ref="resendButton"
-              :disabled="busy"
-              :submitting="isResending"
-              type="button"
-              variant="text"
-              @click="onResend"
+            <p v-if="isResending" class="flex items-center justify-center gap-1.5">
+              <sa-spinner class="text-primary" size="sm" />
+              {{ t('pages.validate_claims.resend.resending') }}
+            </p>
+            <!-- Each line is one sentence, so that a language can put the resend where it reads. -->
+            <i18n-t
+              v-else
+              :keypath="resendLineKeypath"
+              class="flex flex-wrap items-center justify-center gap-x-1"
+              tag="p"
             >
-              <template v-slot:default>
-                {{ t('pages.validate_claims.resend.action') }}
+              <template v-slot:sent>
+                <!-- Read once, by the status above. -->
+                <span aria-hidden="true">{{ t('pages.validate_claims.resend.sent') }}</span>
               </template>
-              <template v-slot:submitting>
-                {{ t('pages.validate_claims.resend.resending') }}
+              <template v-slot:time>
+                <span class="text-gray-500 tabular-nums">
+                  {{ durationToWaitBeforeResend && formatToCountdown(durationToWaitBeforeResend) }}
+                </span>
               </template>
-            </sa-button>
+              <template v-slot:action>
+                <!-- A button, not a link: a resend changes the screen, it does not navigate. -->
+                <sa-button
+                  ref="resendButton"
+                  :disabled="busy"
+                  type="button"
+                  variant="text"
+                  @click="onResend"
+                >
+                  {{ t('pages.validate_claims.resend.button') }}
+                </sa-button>
+              </template>
+            </i18n-t>
           </div>
         </template>
       </title-content-card>
