@@ -30,8 +30,31 @@ export const formatToHumanReadable = (duration: Duration) => {
 }
 
 /**
+ * Format the time left before a countdown ends as a clock: minutes and seconds, then hours, minutes
+ * and seconds from an hour on. Rounded up to the second, so that it never reads "0:00" before the
+ * countdown has ended.
+ * @param duration
+ * @example
+ * formatToCountdown(Duration.from({ seconds: 58 })) // "0:58"
+ * formatToCountdown(Duration.from({ minutes: 1, seconds: 5 })) // "1:05"
+ * formatToCountdown(Duration.from({ hours: 1, minutes: 15 })) // "1:15:00"
+ */
+export const formatToCountdown = (duration: Duration) => {
+  const totalSeconds = Math.ceil(Math.abs(duration.total('seconds')))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor(totalSeconds / 60) % 60
+  const seconds = totalSeconds % 60
+
+  const pad = (value: number) => value.toString().padStart(2, '0')
+  if (hours > 0) {
+    return `${hours}:${pad(minutes)}:${pad(seconds)}`
+  }
+  return `${minutes}:${pad(seconds)}`
+}
+
+/**
  * Return the duration left until the provided date, in UTC.
- * Return undefined if there is no date or if the date is already passed.
+ * Return undefined if there is no date or if the date is already reached.
  * @param date A date and time in UTC, without offset, as the server gives a `resend_date`.
  */
 export const getDurationUntil = (date?: string): Duration | undefined => {
@@ -39,7 +62,7 @@ export const getDurationUntil = (date?: string): Duration | undefined => {
     return undefined
   }
   const duration = Temporal.PlainDateTime.from(date).since(Temporal.Now.plainDateTimeISO('UTC'))
-  if (duration.sign < 0) {
+  if (duration.sign <= 0) {
     return undefined
   }
   return duration

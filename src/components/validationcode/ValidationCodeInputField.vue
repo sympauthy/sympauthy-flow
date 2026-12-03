@@ -1,19 +1,26 @@
 <script lang="ts" setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, useId, watch } from 'vue'
 import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
+import { ExclamationCircleIcon } from '@heroicons/vue/20/solid'
 import { isStringNotEmpty } from '@/utils/StringUtils.ts'
 
 interface Props {
   name: string
   codeLength?: number
   disabled?: boolean
+  /**
+   * Keeps what is typed and the focus, but takes no new digit: while a code is being checked, so
+   * that a second one is not typed over it.
+   */
+  readonly?: boolean
   autofocus?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   codeLength: 6,
   disabled: false,
+  readonly: false,
   autofocus: false
 })
 
@@ -35,8 +42,10 @@ const inputFieldNames = computed(() => {
   return names
 })
 
+const errorMessageId = useId()
+
 const inputFieldClasses =
-  'flow-code h-16 w-0 min-w-0 flex-auto appearance-none rounded-md border-2 border-gray-400 bg-white text-center text-gray-900 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-gray-50'
+  'flow-code h-16 w-0 min-w-0 flex-auto appearance-none rounded-md border-2 bg-white text-center text-gray-900 read-only:text-gray-500 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-gray-50'
 
 const hasErrorMessage = computed(() => {
   return !props.disabled && errorMessage.value !== undefined
@@ -70,6 +79,10 @@ const onKeyDown = async (event: KeyboardEvent) => {
 
   const index = inputFieldNames.value.indexOf(targetInputField.name)
   if (index < 0) {
+    return
+  }
+
+  if (props.readonly && (isAlphaKey(event) || event.key == 'Backspace')) {
     return
   }
 
@@ -185,6 +198,9 @@ const computeValue = (): string | undefined => {
 
 const onPaste = (event: ClipboardEvent) => {
   event.preventDefault()
+  if (props.readonly) {
+    return
+  }
   fillInputFields(event.clipboardData?.getData('text') ?? '')
 }
 
@@ -229,6 +245,28 @@ const fillInputFields = (text: string) => {
   updateTouchedAndValue()
 }
 
+const focusFirst = () => {
+  selectInputFieldAtIndex(0)
+}
+
+/**
+ * Focus the first box no digit was typed in, where the code goes on, or the last box of a code
+ * typed in full.
+ */
+const focusFirstEmpty = () => {
+  const index = inputFieldNames.value.findIndex((_, i) => findInputFieldAtIndex(i)?.value === '')
+  selectInputFieldAtIndex(index < 0 ? codeLength.value - 1 : index)
+}
+
+/**
+ * Focus the last box, where Backspace corrects the code from its end.
+ */
+const focusLast = () => {
+  selectInputFieldAtIndex(codeLength.value - 1)
+}
+
+defineExpose({ focusFirst, focusFirstEmpty, focusLast })
+
 watch(value, (newValue: string, oldValue: string) => {
   if (newValue === undefined) {
     // The form was reset. An empty string is different: the code is still being typed.
@@ -249,11 +287,18 @@ watch(value, (newValue: string, oldValue: string) => {
     >
       <template v-for="(inputFieldName, index) of inputFieldNames" :key="inputFieldName">
         <input
+          :aria-describedby="hasErrorMessage ? errorMessageId : undefined"
+          :aria-invalid="hasErrorMessage || undefined"
           :aria-label="t('components.validation_code_input_field.digit', [index + 1])"
           :autocomplete="index === 0 ? 'one-time-code' : 'off'"
-          :class="[inputFieldClasses, index === Math.floor(codeLength / 2) - 1 ? 'me-2' : '']"
+          :class="[
+            inputFieldClasses,
+            hasErrorMessage ? 'border-danger' : 'border-gray-400',
+            index === Math.floor(codeLength / 2) - 1 ? 'me-2' : ''
+          ]"
           :disabled="disabled"
           :name="inputFieldName"
+          :readonly="readonly"
           inputmode="numeric"
           type="text"
           v-on:input="onInput"
@@ -261,8 +306,14 @@ watch(value, (newValue: string, oldValue: string) => {
         />
       </template>
     </div>
-    <div v-if="hasErrorMessage" class="flow-small w-full pt-1 text-danger">
-      {{ errorMessage }}
-    </div>
+    <!-- The icon sets an error apart at a glance, as under a field of the design system. -->
+    <p
+      v-if="hasErrorMessage"
+      :id="errorMessageId"
+      class="flow-small flex w-full gap-1 pt-1.5 text-danger"
+    >
+      <ExclamationCircleIcon class="mt-0.5 size-4 shrink-0" />
+      <span>{{ errorMessage }}</span>
+    </p>
   </div>
 </template>
