@@ -22,17 +22,41 @@
       "continue_with": "Continue with {0}"
     },
     "claim_input_field": {
-      "locked": "Set by your invitation."
+      "locked": "Set by your invitation.",
+      "display_name": "How your name appears in {client}. Filled in from the fields above.",
+      "display_name_no_client": "How your name appears in the application. Filled in from the fields above."
     },
     "claims_input_group": {
       "identity": "Identity",
       "address": "Address"
     },
+    "claim_groups": {
+      "identity": "Your name",
+      "about": "About you",
+      "contact": "Contact",
+      "links": "Links",
+      "address": "Address",
+      "locale": "Region and language",
+      "client": "For {client}",
+      "no_client": "For the application"
+    },
+    "date_claim_input_field": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
     "tz_claim_input_field": {
       "placeholder": "Choose a time zone",
       "search": "Search for a city, region or offset",
       "suggested": "From your device",
-      "other": "Other"
+      "other": "Other",
+      "detected": "Detected from your device."
+    },
+    "locale_claim_input_field": {
+      "placeholder": "Choose a language",
+      "search": "Search for a language or a tag",
+      "suggested": "From your browser",
+      "detected": "Detected from your browser."
     },
     "validation_code_input_field": {
       "label": "Validation code",
@@ -56,7 +80,36 @@
     "username_required": "Enter your username",
     "phone_number_required": "Enter your phone number",
     "required": "Fill in this field",
-    "password_required": "Choose a password"
+    "password_required": "Choose a password",
+    "claim_required": {
+      "given_name": "Enter your first name",
+      "middle_name": "Enter your middle name",
+      "family_name": "Enter your last name",
+      "name": "Enter your display name",
+      "preferred_username": "Enter your username",
+      "nickname": "Enter your nickname",
+      "birthdate": "Enter your date of birth",
+      "gender": "Enter your gender",
+      "email": "Enter your email address",
+      "phone_number": "Enter your phone number",
+      "website": "Enter your website",
+      "profile": "Enter your profile page",
+      "picture": "Enter your profile picture",
+      "formatted": "Enter your address",
+      "street_address": "Enter your address",
+      "locality": "Enter your city",
+      "region": "Enter your region",
+      "postal_code": "Enter your postal code",
+      "country": "Enter your country",
+      "zoneinfo": "Choose your time zone",
+      "locale": "Choose your language",
+      "other": "Enter {label}"
+    },
+    "date": {
+      "incomplete": "Enter a full date",
+      "year": "Enter the year in four digits",
+      "invalid": "Enter a real date"
+    }
   },
   "pages": {
     "base": {
@@ -102,7 +155,8 @@
       }
     },
     "collect_claims": {
-      "title": "Before you continue",
+      "title": "Complete your profile",
+      "client": "{client} asks for the information below",
       "updating": "Updating..."
     },
     "validate_claims": {

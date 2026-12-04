@@ -12,7 +12,6 @@ import {
 import { signUpApiKey } from '@/client/api/SignUpApi'
 import ClaimsInputGroup from '@/components/claim/group/ClaimsInputGroup.vue'
 import { claimFormServiceKey } from '@/services/ClaimFormService'
-import { getErrorMessage, getErrorMessageForProperties } from '@/client/ErrorApiResponse'
 import { useRoute, useRouter } from 'vue-router'
 import { SaAlert, SaButton, SaErrorSummary, SaFieldRequirements } from '@sympauthy/design'
 import CommonField from '@/components/CommonInputField.vue'
@@ -71,7 +70,7 @@ const fields = computed(() => [
   ...(passwordEnabled.value ? ['password'] : [])
 ])
 
-const { serverErrors, summary, summaryErrors, onFieldsFailed } = useFormErrors(
+const { serverErrors, summary, summaryErrors, onFieldsFailed, onRefused } = useFormErrors(
   { values, errors, isSubmitting, validateField },
   fields
 )
@@ -94,18 +93,7 @@ const submit = handleSubmit(
       await moveOn(result.content.redirect_url)
       return
     }
-    // An error the server answers under a field stands there; any other is the alert's.
-    const propertyErrors = Object.entries(getErrorMessageForProperties(result) ?? {})
-    const fieldErrors = propertyErrors.filter(([field]) => fields.value.includes(field))
-    const otherErrors = propertyErrors.filter(([field]) => !fields.value.includes(field))
-    if (fieldErrors.length > 0) {
-      onFieldsFailed(Object.fromEntries(fieldErrors))
-      // The general description only restates the fields' errors, which stand under them.
-      errorMessage.value = otherErrors.map(([, message]) => message).join(' ') || undefined
-    } else {
-      serverErrors.value = {}
-      errorMessage.value = getErrorMessage(result)
-    }
+    errorMessage.value = onRefused(result)
   },
   () => onFieldsFailed()
 )

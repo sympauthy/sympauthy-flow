@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseLocale, lookupLocale } from '@/utils/LocaleUtils'
+import { chooseLocale, findLocale, lookupLocale } from '@/utils/LocaleUtils'
 
 describe('lookupLocale', () => {
   it('matches a tag ignoring case, answering the locale as it is spelt', () => {
@@ -43,5 +43,16 @@ describe('chooseLocale', () => {
   it('falls back where no tag matches', () => {
     expect(chooseLocale(['de'], ['en', 'fr'], 'en')).toBe('en')
     expect(chooseLocale([], ['en', 'fr'], 'en')).toBe('en')
+  })
+})
+
+describe('findLocale', () => {
+  it('answers the first locale one of the tags matches, trying them in order', () => {
+    expect(findLocale(['en-GB', 'fr'], ['de', 'en', 'fr'])).toBe('en')
+    expect(findLocale(['it', 'fr-FR'], ['de', 'en', 'fr'])).toBe('fr')
+  })
+
+  it('answers nothing where no tag matches', () => {
+    expect(findLocale(['it'], ['de', 'en'])).toBeUndefined()
   })
 })

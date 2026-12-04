@@ -1,49 +1,29 @@
 import type { JSONSchemaType } from 'ajv'
-import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
+import {
+  type ClaimConfiguration,
+  claimConfigurationProperties
+} from '@/client/model/ClaimConfiguration'
 
 export type ClaimValueResource = ClaimConfiguration & {
   collected: boolean
-  value?: string
-  suggested_value?: string
+  /** The value the account holds, of whatever JSON type the claim's type gives it. */
+  value?: unknown
+  /** The value offered as a default the person may change, of the same JSON type. */
+  suggested_value?: unknown
 }
 
-export const claimValueResourceSchema: JSONSchemaType<ClaimValueResource> = {
+// AJV's types have no schema for a property of any type, as `value` is, so this one is cast.
+export const claimValueResourceSchema = {
   type: 'object',
   properties: {
-    id: {
-      type: ['string']
-    },
-    required: {
-      type: ['boolean']
-    },
-    name: {
-      type: ['string']
-    },
-    type: {
-      type: ['string'],
-      enum: ['email', 'string', 'timezone', 'date', 'phone_number']
-    },
-    group: {
-      type: ['string'],
-      enum: ['identity', 'address'],
-      nullable: true
-    },
+    ...claimConfigurationProperties,
     collected: {
-      type: ['boolean']
+      type: 'boolean'
     },
-    value: {
-      type: ['string'],
-      nullable: true
-    },
-    suggested_value: {
-      type: ['string'],
-      nullable: true
-    },
-    locked: {
-      type: ['boolean'],
-      nullable: true
-    }
+    // Any value: a number claim holds a number, a boolean claim a boolean.
+    value: {},
+    suggested_value: {}
   },
   required: ['id', 'required', 'name', 'type', 'collected'],
   additionalProperties: true
-}
+} as unknown as JSONSchemaType<ClaimValueResource>

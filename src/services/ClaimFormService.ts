@@ -1,29 +1,45 @@
-import { Schema, string } from 'yup'
+import type { Schema } from 'yup'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
 import { OpenIdClaim } from '@/utils/OpenIdClaim'
 import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
-import { checkedString, isEmailAddress } from '@/utils/ValidationUtils'
+import { checkedString, checkedValue, isEmailAddress } from '@/utils/ValidationUtils'
+import { getDateError } from '@/utils/DateUtils'
 import { translateMessage } from '@/i18n'
-import type { ClaimGroup } from '@/client/model/config/ClaimGroup'
+import {
+  type ClaimGroup,
+  isStandardClaimGroup,
+  STANDARD_CLAIM_GROUPS,
+  type StandardClaimGroup
+} from '@/client/model/config/ClaimGroup'
 import type { InjectionKey } from 'vue'
+
+/** A claim as a step answers it: the value it holds or is locked to, and the one suggested. */
+export type ClaimWithValues = ClaimConfiguration & {
+  collected?: boolean
+  value?: unknown
+  suggested_value?: unknown
+}
 
 export interface ClaimInputOptions {
   getId(): string
 }
 
 export class ClaimInputFieldOptions implements ClaimInputOptions {
-  constructor(readonly claim: ClaimConfiguration) {}
+  constructor(readonly claim: ClaimWithValues) {}
 
   getId(): string {
     return this.claim.id
   }
 }
 
+/** The groups the sign-up page draws as a group, choosing between the whole and its parts. */
+type SplitClaimGroup = 'identity' | 'address'
+
 /**
  * The claims of each group: one claim standing for the whole, such as `name`, and the claims it is
  * split into, such as `given_name` and `family_name`, in the order they are drawn.
  */
-const GROUP_CLAIMS: Record<ClaimGroup, { whole: string; parts: Array<string> }> = {
+const GROUP_CLAIMS: Record<SplitClaimGroup, { whole: string; parts: Array<string> }> = {
   identity: {
     whole: OpenIdClaim.NAME,
     parts: [OpenIdClaim.GIVEN_NAME, OpenIdClaim.MIDDLE_NAME, OpenIdClaim.FAMILY_NAME]
@@ -40,6 +56,10 @@ const GROUP_CLAIMS: Record<ClaimGroup, { whole: string; parts: Array<string> }> 
   }
 }
 
+function isSplitClaimGroup(group: ClaimGroup | undefined): group is SplitClaimGroup {
+  return group === 'identity' || group === 'address'
+}
+
 /**
  * Whether a claim of a group is drawn whatever the rest of the group: a required one must be filled
  * in, and a locked one shows the person the value the invitation sets.
@@ -48,16 +68,9 @@ function isAlwaysDrawn(claim: ClaimConfiguration): boolean {
   return claim.required || claim.locked === true
 }
 
-/** A claim as a step answers it: the value it holds or is locked to, and the one suggested. */
-export type ClaimWithValues = ClaimConfiguration & {
-  collected?: boolean
-  value?: string | null
-  suggested_value?: string | null
-}
-
 export class ClaimInputGroupOptions implements ClaimInputOptions {
   constructor(
-    readonly group: ClaimGroup,
+    readonly group: SplitClaimGroup,
     readonly options: Array<ClaimInputFieldOptions>
   ) {}
 
@@ -106,17 +119,67 @@ export class ClaimInputGroupOptions implements ClaimInputOptions {
   }
 }
 
+/** The name parts, in the order the display name is filled in from them. */
+export const NAME_PARTS: ReadonlyArray<string> = [
+  OpenIdClaim.GIVEN_NAME,
+  OpenIdClaim.MIDDLE_NAME,
+  OpenIdClaim.FAMILY_NAME
+]
+
+/** The standard claims of each standard group, in the order the claims page draws them. */
+const STANDARD_GROUP_CLAIMS: Record<StandardClaimGroup, ReadonlyArray<string>> = {
+  identity: [...NAME_PARTS, OpenIdClaim.NAME],
+  about: [
+    OpenIdClaim.PREFERRED_USERNAME,
+    OpenIdClaim.NICKNAME,
+    OpenIdClaim.BIRTHDATE,
+    OpenIdClaim.GENDER
+  ],
+  contact: [OpenIdClaim.EMAIL, OpenIdClaim.PHONE_NUMBER],
+  links: [OpenIdClaim.WEBSITE, OpenIdClaim.PROFILE, OpenIdClaim.PICTURE],
+  address: [OpenIdClaim.FORMATTED, ...GROUP_CLAIMS.address.parts],
+  locale: [OpenIdClaim.ZONEINFO, OpenIdClaim.LOCALE]
+}
+
+/**
+ * The claims that share a row on the claims page, from the `sm` breakpoint, where at least two of
+ * one pattern are drawn one after the other in a group.
+ */
+const ROW_PATTERNS: ReadonlyArray<ReadonlyArray<string>> = [
+  NAME_PARTS,
+  [OpenIdClaim.BIRTHDATE, OpenIdClaim.GENDER],
+  [OpenIdClaim.LOCALITY, OpenIdClaim.REGION],
+  [OpenIdClaim.POSTAL_CODE, OpenIdClaim.COUNTRY],
+  [OpenIdClaim.ZONEINFO, OpenIdClaim.LOCALE]
+]
+
+/** The claims whose error says what to enter in words of its own, rather than with the label. */
+const WORDED_REQUIRED_ERRORS: ReadonlyArray<string> = Object.values(STANDARD_GROUP_CLAIMS).flat()
+
+/** A group of the claims page, as it is drawn. */
+export interface ClaimSection {
+  /** The group the server answers its claims in, or undefined for the claims in none. */
+  group?: ClaimGroup
+  /** The name the server answers for a group a deployment declares. */
+  groupName?: string
+  /**
+   * Whether it is drawn as a fieldset headed by its name: every group is, but a standard group
+   * whose single field is one of its own standard claims, which the field's label already names.
+   */
+  headed: boolean
+  /** Its fields, a row at a time: the fields of a row share it from the `sm` breakpoint. */
+  rows: Array<Array<ClaimInputFieldOptions>>
+}
+
 const E164_PHONE_NUMBER = /^\+[1-9]\d{1,14}$/
 const E164_PHONE_NUMBER_ERROR = 'Phone number must be in E.164 format (e.g. +15551234567)'
 
-export class ClaimFormService {
-  /**
-   * Return a list of Yup schema validating the provided claim configurations.
-   */
-  getSchemasForClaimConfigs(claims: Array<ClaimConfiguration>): Record<string, Schema> {
-    return this.getSchemas(claims, (claim) => this.getSchemaForClaim(claim))
-  }
+/** Return the text a field shows for a value of any JSON type: a text as it is, any other as JSON. */
+function toFieldText(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
 
+export class ClaimFormService {
   /**
    * Return the claims as they are drawn: a claim answered locked without a value is drawn editable,
    * since an empty field the person cannot change could never be filled in.
@@ -130,47 +193,176 @@ export class ClaimFormService {
   /**
    * Return the value each claim's field starts with: the value a locked claim is locked to, which it
    * is offered no other to replace, then the value a collected claim holds, then the suggested one.
+   * A value that is not a text, as a number, starts the field as its JSON text.
    */
   getInitialValues(claims: Array<ClaimWithValues>): Record<string, string> {
     const initialValues: Record<string, string> = {}
     for (const claim of claims) {
       if ((claim.locked || claim.collected) && claim.value != null) {
-        initialValues[claim.id] = claim.value
+        initialValues[claim.id] = toFieldText(claim.value)
       } else if (!claim.locked && claim.suggested_value != null) {
-        initialValues[claim.id] = claim.suggested_value
+        initialValues[claim.id] = toFieldText(claim.suggested_value)
       }
     }
     return initialValues
   }
 
   /**
-   * Return a Yup schema validating the provided end-user claim.
+   * Return the groups of the claims page, in the order they are drawn: the standard groups in their
+   * order, then each group a deployment declares in the order of its first claim, then the claims
+   * in no group.
    *
-   * @param claim The end-user claim to validate.
+   * A standard group draws its own standard claims first, in their order, then every other claim
+   * the server answers in it; any other group draws its claims in the order they are answered. The
+   * address group draws its whole or its parts, as the sign-up page does, and the display name
+   * follows the last name part drawn in its group.
+   */
+  getClaimSections(claims: Array<ClaimWithValues>): Array<ClaimSection> {
+    const claimsByGroup = new Map<ClaimGroup | undefined, Array<ClaimWithValues>>()
+    for (const claim of claims) {
+      const group = claim.group || undefined
+      claimsByGroup.set(group, [...(claimsByGroup.get(group) ?? []), claim])
+    }
+    const declaredGroups = [...claimsByGroup.keys()].filter(
+      (group): group is ClaimGroup => group !== undefined && !isStandardClaimGroup(group)
+    )
+    const groups = [...STANDARD_CLAIM_GROUPS, ...declaredGroups, undefined]
+    return groups.flatMap((group) => {
+      const groupClaims = claimsByGroup.get(group)
+      if (groupClaims === undefined) {
+        return []
+      }
+      const drawnClaims = this.orderSectionClaims(group, groupClaims)
+      return [
+        {
+          group,
+          groupName: groupClaims.find((it) => it.group_name !== undefined)?.group_name,
+          headed: !(
+            isStandardClaimGroup(group) &&
+            drawnClaims.length === 1 &&
+            STANDARD_GROUP_CLAIMS[group].includes(drawnClaims[0]?.id ?? '')
+          ),
+          rows: this.toRows(drawnClaims).map((row) =>
+            row.map((claim) => new ClaimInputFieldOptions(claim))
+          )
+        }
+      ]
+    })
+  }
+
+  /**
+   * Return the claims the claims page draws a field for, in the order they are drawn: each is also
+   * the `id` of its control.
+   */
+  getSectionsClaims(sections: Array<ClaimSection>): Array<ClaimWithValues> {
+    return sections.flatMap((section) => section.rows.flat().map((options) => options.claim))
+  }
+
+  /**
+   * Return the name parts drawn in the same group as the display name, in the order it is filled in
+   * from them, or none where the display name is not drawn beside any.
+   */
+  getDisplayNameParts(sections: Array<ClaimSection>): Array<string> {
+    const section = sections.find((it) =>
+      it.rows.some((row) => row.some((options) => options.claim.id === OpenIdClaim.NAME))
+    )
+    const drawn = section?.rows.flat().map((options) => options.claim.id) ?? []
+    return NAME_PARTS.filter((part) => drawn.includes(part))
+  }
+
+  private orderSectionClaims(
+    group: ClaimGroup | undefined,
+    claims: Array<ClaimWithValues>
+  ): Array<ClaimWithValues> {
+    let ordered = claims
+    if (isStandardClaimGroup(group)) {
+      const own = STANDARD_GROUP_CLAIMS[group]
+      ordered = [
+        ...own.flatMap((id) => claims.filter((claim) => claim.id === id)),
+        ...claims.filter((claim) => !own.includes(claim.id))
+      ]
+    }
+    if (group === 'address') {
+      const split = GROUP_CLAIMS.address
+      const drawn = new ClaimInputGroupOptions(
+        'address',
+        ordered.map((claim) => new ClaimInputFieldOptions(claim))
+      ).getDrawnClaimIds()
+      ordered = ordered.filter(
+        (claim) =>
+          drawn.includes(claim.id) || (claim.id !== split.whole && !split.parts.includes(claim.id))
+      )
+    }
+    return this.placeDisplayName(ordered)
+  }
+
+  /** Move the display name right after the last name part drawn before or after it. */
+  private placeDisplayName(claims: Array<ClaimWithValues>): Array<ClaimWithValues> {
+    const name = claims.find((claim) => claim.id === OpenIdClaim.NAME)
+    if (name === undefined || !claims.some((claim) => NAME_PARTS.includes(claim.id))) {
+      return claims
+    }
+    const others = claims.filter((claim) => claim !== name)
+    const afterLastPart =
+      others.length - [...others].reverse().findIndex((claim) => NAME_PARTS.includes(claim.id))
+    return [...others.slice(0, afterLastPart), name, ...others.slice(afterLastPart)]
+  }
+
+  /**
+   * Return [claims] a row at a time: the claims of a pattern drawn one after the other share a row,
+   * and every other claim has one of its own.
+   */
+  private toRows(claims: Array<ClaimWithValues>): Array<Array<ClaimWithValues>> {
+    const rows: Array<Array<ClaimWithValues>> = []
+    let start = 0
+    while (start < claims.length) {
+      const pattern = ROW_PATTERNS.find((it) => it.includes(claims[start]?.id ?? ''))
+      let end = start + 1
+      while (pattern !== undefined && end < claims.length && pattern.includes(claims[end]!.id)) {
+        end++
+      }
+      rows.push(claims.slice(start, end))
+      start = end
+    }
+    return rows
+  }
+
+  /** Return the Yup schemas checking the fields the claims page draws for [claims]. */
+  getSchemasForClaims(claims: Array<ClaimConfiguration>): Record<string, Schema> {
+    return this.getSchemas(claims, (claim) => this.getSchemaForClaim(claim))
+  }
+
+  /**
+   * Return a Yup schema checking the field the claims page draws for a claim. A field left empty, or
+   * holding only spaces, is refused when the claim is required, in words saying what to enter. A
+   * date is checked whole, and a phone number in E.164.
    */
   getSchemaForClaim(claim: ClaimConfiguration): Schema {
-    let claimSchema: Schema
-    switch (claim.type) {
-      case 'email':
-        claimSchema = string() //.email()
-        break
-      case 'string':
-        claimSchema = string()
-        break
-      case 'timezone':
-        claimSchema = string()
-        break
-      case 'date':
-        claimSchema = string()
-        break
-      case 'phone_number':
-        claimSchema = string().matches(E164_PHONE_NUMBER, E164_PHONE_NUMBER_ERROR)
-        break
+    if (claim.type === 'date') {
+      return checkedValue((value) => {
+        const error = getDateError(value)
+        if (error === 'empty') {
+          return claim.required ? this.getRequiredError(claim) : undefined
+        }
+        return error && translateMessage(`form_errors.date.${error}`)
+      })
     }
-    if (claim.required) {
-      claimSchema = claimSchema.required()
+    return checkedString((value) => {
+      if (!isStringNotBlankNorEmpty(value)) {
+        return claim.required ? this.getRequiredError(claim) : undefined
+      }
+      if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
+        return E164_PHONE_NUMBER_ERROR
+      }
+      return undefined
+    })
+  }
+
+  private getRequiredError(claim: ClaimConfiguration): string {
+    if (WORDED_REQUIRED_ERRORS.includes(claim.id)) {
+      return translateMessage(`form_errors.claim_required.${claim.id}`)
     }
-    return claimSchema.label(claim.name)
+    return translateMessage('form_errors.claim_required.other', { label: claim.name })
   }
 
   /**
@@ -229,9 +421,10 @@ export class ClaimFormService {
   }
 
   /**
-   * Return the list of input field and input group to display to the end-user.
+   * Return the list of input field and input group the sign-up page displays.
    *
-   * The list is sorted in the order they must be presented to the end-user.
+   * The list is sorted in the order they must be presented to the end-user. A claim of the identity
+   * or the address group is drawn in its group; a claim of any other is drawn as one in no group.
    */
   getOptionsForClaimConfigs(
     claimConfigs: Array<ClaimConfiguration>
@@ -241,7 +434,7 @@ export class ClaimFormService {
     const sortedClaims: Array<string> = []
     for (const claim of claimConfigs) {
       if (!sortedClaims.includes(claim.id)) {
-        if (claim.group !== undefined) {
+        if (isSplitClaimGroup(claim.group)) {
           const options = this.createInputOptionsForGroup(claim.group, claimConfigs)
           optionsArray.push(options)
           sortedClaims.push(...options.options.map((it) => it.claim.id))
@@ -256,8 +449,8 @@ export class ClaimFormService {
   }
 
   /**
-   * Return the claims a field is drawn for, in the order they are drawn: each is also the `id` of
-   * its control.
+   * Return the claims the sign-up page draws a field for, in the order they are drawn: each is also
+   * the `id` of its control.
    */
   getDrawnClaimIds(claimConfigs: Array<ClaimConfiguration>): Array<string> {
     return this.getOptionsForClaimConfigs(claimConfigs).flatMap((options) =>
@@ -266,7 +459,7 @@ export class ClaimFormService {
   }
 
   private createInputOptionsForGroup(
-    group: ClaimGroup,
+    group: SplitClaimGroup,
     claimAndConfigPairs: Array<ClaimConfiguration>
   ): ClaimInputGroupOptions {
     const claimsOptions = claimAndConfigPairs
