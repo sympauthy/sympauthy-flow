@@ -60,14 +60,15 @@ export class AbstractApi {
 
     const requestInit = await this.getRequestInit(method, options, postOptions)
 
+    let response: Response
     try {
-      const response = await fetch(url, requestInit)
-      this.serverClock.record(response)
-      return response
+      response = await fetch(url, requestInit)
     } catch (error: any) {
       console.error(`Failed to fetch ${url}.`, error)
       return makeErrorApiResponse('api.unknown')
     }
+    this.serverClock.record(response)
+    return response
   }
 
   private async getUrl(method: string, options: QueryOptions): Promise<string | ErrorApiResponse> {

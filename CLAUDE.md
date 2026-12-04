@@ -75,7 +75,7 @@ Routes use `meta.stateRequired` to indicate OAuth state is needed. A `beforeEach
 
 A code is submitted only when the person asks for it, with Enter or the submit button. `ValidationCodeInputField` never submits by itself, whether its boxes were filled by typing, by pasting or by the keyboard's one-time-code suggestion: submitting on a change sends requests that race, and they can fail a session after its code has succeeded. After a failed submission the code stays in the boxes, so that the person can correct a digit without retyping the whole code.
 
-A date the server publishes, such as a code's `resend_date`, is reached by the server's clock, not the device's: count down to it from `useServerClock().now()`, which `AbstractApi` sets from the `Date` header of every response.
+A date the server publishes, such as a code's `resend_date`, is reached by the server's clock, not the device's: count down to it with `useCountdownTo` (`src/utils/CountdownUtils.ts`), and read the server's time from `useServerClock().now()`, which `AbstractApi` sets from the `Date` header of every response that went through.
 
 ### Key Directories
 

@@ -2,15 +2,12 @@
 import BasePage from '@/components/BasePage.vue'
 import { injectRequired, useSubmission } from '@/utils/VueUtils'
 import { claimsValidationApiKey } from '@/client/api/ClaimsValidationApi'
-import { computed, type ComponentPublicInstance, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, type ComponentPublicInstance, nextTick, onMounted, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
-import {
-  getDurationToWaitBeforeResend,
-  type ValidationCodeResource
-} from '@/client/model/ValidationCodeResource'
+import type { ValidationCodeResource } from '@/client/model/ValidationCodeResource'
 import { type SubmissionContext, useForm } from 'vee-validate'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { object, string } from 'yup'
@@ -18,10 +15,9 @@ import { SaAlert, SaButton, SaSpinner } from '@sympauthy/design'
 import { useRoute, useRouter } from 'vue-router'
 import type { ClaimsValidationFlowResource } from '@/client/model/ClaimsValidationFlowResource.ts'
 import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
-import { Temporal } from '@js-temporal/polyfill'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
 import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
-import { useServerClock } from '@/stores/ServerClockStore'
+import { useCountdownTo } from '@/utils/CountdownUtils'
 
 // The boxes the page draws, whatever length the deployment sets for its codes.
 const codeLength = 6
@@ -30,7 +26,6 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const claimsValidationApi = injectRequired(claimsValidationApiKey)
-const serverClock = useServerClock()
 
 const isLoading = ref(false)
 const isResending = ref(false)
@@ -44,9 +39,8 @@ const media = route.query.media?.toString()
 const mediaKey = media === 'email' || media === 'sms' ? media : 'other'
 
 const validationCode = ref<ValidationCodeResource | undefined>(undefined)
-const durationToWaitBeforeResend = ref<Temporal.Duration | undefined>(undefined)
+const durationToWaitBeforeResend = useCountdownTo(computed(() => validationCode.value?.resend_date))
 const cancelUrl = ref<string>()
-let refreshInterval: number | undefined = undefined
 
 const codeField = ref<InstanceType<typeof ValidationCodeField>>()
 const resendButton = ref<ComponentPublicInstance>()
@@ -100,24 +94,6 @@ const resendLineKeypath = computed(() => {
     : 'pages.validate_claims.resend.action'
 })
 
-const updateDurationToWaitBeforeResend = () => {
-  durationToWaitBeforeResend.value = getDurationToWaitBeforeResend(
-    validationCode.value,
-    serverClock.now()
-  )
-
-  // Start interval if duration is not undefined and interval is not already running
-  if (durationToWaitBeforeResend.value !== undefined && refreshInterval === undefined) {
-    refreshInterval = window.setInterval(() => {
-      updateDurationToWaitBeforeResend()
-      if (durationToWaitBeforeResend.value === undefined && refreshInterval !== undefined) {
-        clearInterval(refreshInterval)
-        refreshInterval = undefined
-      }
-    }, 1000)
-  }
-}
-
 const fetchValidationFlowResult = async (media: string) => {
   if (isLoading.value) {
     return
@@ -143,7 +119,6 @@ const handleValidationFlowResult = async (
     await moveOn(response.content.redirect_url)
   } else {
     validationCode.value = response.content.code
-    updateDurationToWaitBeforeResend()
     ctx?.resetForm()
   }
 }
@@ -171,7 +146,6 @@ const onResend = async () => {
         validationCode.value = response.content.code
         isResent.value = true
         announcesResent.value = true
-        updateDurationToWaitBeforeResend()
         resetForm()
         resent = true
       }
@@ -238,12 +212,6 @@ onMounted(async () => {
   }
 
   await fetchValidationFlowResult(media)
-})
-
-onUnmounted(() => {
-  if (refreshInterval !== undefined) {
-    clearInterval(refreshInterval)
-  }
 })
 </script>
 

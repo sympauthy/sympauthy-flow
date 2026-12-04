@@ -2,22 +2,22 @@
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { type ComponentPublicInstance, computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { object, string } from 'yup'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { Temporal } from '@js-temporal/polyfill'
 import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { isFocusLost } from '@/utils/FocusUtils'
 import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import type { CollectableClaimResource } from '@/client/model/CollectableClaimResource'
 import { useResetPassword } from '@/stores/ResetPasswordStore'
-import { useServerClock } from '@/stores/ServerClockStore'
 import { getStateQueryParam } from '@/router'
-import { formatToHumanReadable, getDurationUntil } from '@/utils/DurationUtils'
+import { formatToHumanReadable } from '@/utils/DurationUtils'
+import { useCountdownTo } from '@/utils/CountdownUtils'
 import { or } from '@/utils/StringUtils'
 import { i18n } from '@/i18n'
 
@@ -26,7 +26,6 @@ const route = useRoute()
 const router = useRouter()
 const resetPasswordApi = injectRequired(resetPasswordApiKey)
 const resetPassword = useResetPassword()
-const serverClock = useServerClock()
 
 const isResending = ref(false)
 
@@ -34,10 +33,12 @@ const login = ref<string>()
 const identifierClaims = ref<Array<CollectableClaimResource>>()
 const cancelUrl = ref<string>()
 const resendDate = ref<string>()
-const durationToWaitBeforeResend = ref<Temporal.Duration>()
-let refreshInterval: number | undefined = undefined
-// Set once the person has left the page, so that a response arriving later starts nothing.
+const durationToWaitBeforeResend = useCountdownTo(resendDate)
+// Set once the person has left the page, so that a response arriving later moves nobody on.
 let unmounted = false
+
+const codeField = ref<InstanceType<typeof ValidationCodeField>>()
+const resendButton = ref<ComponentPublicInstance>()
 
 const fetchErrorMessage = ref<string>()
 const submitErrorMessage = ref<string>()
@@ -66,25 +67,6 @@ defineField('code', {
   validateOnModelUpdate: false
 })
 
-const updateDurationToWaitBeforeResend = () => {
-  durationToWaitBeforeResend.value = getDurationUntil(resendDate.value, serverClock.now())
-
-  // Start interval if duration is not undefined and interval is not already running
-  if (
-    !unmounted &&
-    durationToWaitBeforeResend.value !== undefined &&
-    refreshInterval === undefined
-  ) {
-    refreshInterval = window.setInterval(() => {
-      updateDurationToWaitBeforeResend()
-      if (durationToWaitBeforeResend.value === undefined && refreshInterval !== undefined) {
-        clearInterval(refreshInterval)
-        refreshInterval = undefined
-      }
-    }, 1000)
-  }
-}
-
 const onResend = async () => {
   if (isResending.value) {
     return
@@ -92,21 +74,38 @@ const onResend = async () => {
   isResending.value = true
   submitErrorMessage.value = undefined
 
+  let resent = false
   try {
     const response = await resetPasswordApi.resendCode()
     if (response instanceof SuccessApiResponse) {
       // A resend the server did not make still says when one can be asked for: the page counts down
       // to it again, and the boxes keep what was typed.
       resendDate.value = response.content.resend_date
-      updateDurationToWaitBeforeResend()
       if (response.content.resent) {
         resetForm()
+        resent = true
       }
     } else {
       submitErrorMessage.value = getErrorMessage(response)
     }
   } finally {
     isResending.value = false
+  }
+
+  // The focus goes to where the code is typed: its first box after a new code, the first box left
+  // to fill when the countdown took the button's place. A person who put the focus elsewhere
+  // meanwhile keeps it there.
+  await nextTick()
+  if (!isFocusLost()) {
+    return
+  }
+  const resendButtonElement = resendButton.value?.$el as HTMLElement | undefined
+  if (resent) {
+    codeField.value?.focusFirst()
+  } else if (resendButtonElement !== undefined) {
+    resendButtonElement.focus()
+  } else {
+    codeField.value?.focusFirstEmpty()
   }
 }
 
@@ -153,15 +152,11 @@ onMounted(async () => {
     resendDate.value = validation.content.resend_date
     cancelUrl.value = validation.content.cancel_url
     identifierClaims.value = configuration.content.identifier_claims
-    updateDurationToWaitBeforeResend()
   }
 })
 
 onUnmounted(() => {
   unmounted = true
-  if (refreshInterval !== undefined) {
-    clearInterval(refreshInterval)
-  }
 })
 </script>
 
@@ -188,7 +183,7 @@ onUnmounted(() => {
           </i18n-t>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
-            <validation-code-field autofocus name="code" />
+            <validation-code-field ref="codeField" autofocus name="code" />
 
             <!-- Not while a resend is in flight: a resend that went through clears the boxes. -->
             <sa-button :disabled="isResending" :submitting="busy" size="large" type="submit">
@@ -213,6 +208,7 @@ onUnmounted(() => {
               </p>
               <sa-button
                 v-else
+                ref="resendButton"
                 :disabled="busy"
                 :submitting="isResending"
                 type="button"

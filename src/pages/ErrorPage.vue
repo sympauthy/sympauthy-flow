@@ -10,6 +10,7 @@ import { errorApiKey } from '@/client/api/ErrorApi'
 import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { useSessionContext } from '@/stores/SessionContextStore'
+import { useServerClock } from '@/stores/ServerClockStore'
 import { storeToRefs } from 'pinia'
 import {
   type ErrorReason,
@@ -21,6 +22,7 @@ import {
 } from '@/router'
 import { getSessionId } from '@/utils/StateUtils'
 import { formatUtcTime, type TechnicalDetail } from '@/utils/TechnicalDetailsUtils'
+import { Temporal } from '@js-temporal/polyfill'
 
 /**
  * What the page draws, according to where the error came from rather than to its code.
@@ -38,8 +40,11 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const errorApi = injectRequired(errorApiKey)
+const serverClock = useServerClock()
 
-const shownAt = new Date()
+// By the server's clock, which support's logs are kept by; taken once the error is known, so that
+// its answer sets the clock where the session's context could not.
+const shownAt = ref<Temporal.PlainDateTime>()
 const isLoading = ref(true)
 const card = ref<ErrorCard | undefined>(undefined)
 const isReturning = ref(false)
@@ -63,7 +68,12 @@ const detailLines = computed(() => {
   if (sessionId !== undefined) {
     details.push({ label: t('pages.error.technical_details.session_id'), value: sessionId })
   }
-  details.push({ label: t('pages.error.technical_details.time'), value: formatUtcTime(shownAt) })
+  if (shownAt.value !== undefined) {
+    details.push({
+      label: t('pages.error.technical_details.time'),
+      value: formatUtcTime(shownAt.value)
+    })
+  }
   return details
 })
 
@@ -128,6 +138,7 @@ onMounted(async () => {
     const state = getStateQueryParam(route)
     card.value = state === undefined ? makeMissingStateCard() : await fetchErrorCard(state)
   }
+  shownAt.value = serverClock.now()
   isLoading.value = false
 })
 </script>
