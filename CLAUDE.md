@@ -6,6 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 sympauthy-flow is a Vue 3 SPA implementing an OAuth2-compatible authentication flow (sign-in, sign-up, claim collection/validation, MFA/TOTP). It serves as the frontend for the sympauthy identity provider.
 
+**`docs/` is the authority** (start at [`docs/index.md`](docs/index.md)), and it is in two halves:
+[`docs/design/`](docs/design/index.md) describes each part of the flow, and
+[`docs/standards/`](docs/standards/index.md) holds the rules a change is held to. Read the document
+governing a change before the code it governs, and put a new design decision there before or
+alongside its code. The standards are symlinked into `.claude/rules/`, each loaded when a file it
+governs is read, so a rule one of them states is not restated here.
+
 ## Commands
 
 ```bash
