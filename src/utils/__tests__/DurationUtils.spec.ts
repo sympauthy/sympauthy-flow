@@ -27,20 +27,18 @@ describe('formatToCountdown', () => {
 })
 
 describe('getDurationUntil', () => {
-  const inUtc = (duration: Temporal.DurationLike) =>
-    Temporal.Now.plainDateTimeISO('UTC').add(duration).toString()
+  const now = Temporal.PlainDateTime.from('2026-01-01T10:42:30')
 
   it('returns nothing without a date', () => {
-    expect(getDurationUntil(undefined)).toBeUndefined()
+    expect(getDurationUntil(undefined, now)).toBeUndefined()
   })
 
-  it('returns nothing once the date is passed', () => {
-    expect(getDurationUntil(inUtc({ seconds: -1 }))).toBeUndefined()
+  it('returns nothing once the date is reached', () => {
+    expect(getDurationUntil('2026-01-01T10:42:29', now)).toBeUndefined()
+    expect(getDurationUntil('2026-01-01T10:42:30', now)).toBeUndefined()
   })
 
-  it('returns the time left until a date to come', () => {
-    const duration = getDurationUntil(inUtc({ minutes: 1 }))
-    expect(duration?.total('seconds')).toBeGreaterThan(55)
-    expect(duration?.total('seconds')).toBeLessThanOrEqual(60)
+  it('returns the time left from now until a date to come', () => {
+    expect(getDurationUntil('2026-01-01T10:43:30', now)?.total('seconds')).toBe(60)
   })
 })

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { Temporal } from '@js-temporal/polyfill'
 import { formatTechnicalDetails, formatUtcTime } from '@/utils/TechnicalDetailsUtils'
 
 describe('formatUtcTime', () => {
-  it('formats the time in UTC, to the second', () => {
-    expect(formatUtcTime(new Date('2026-11-13T10:56:12.345+01:00'))).toBe('2026-11-13 09:56:12 UTC')
+  it('formats the time to the second', () => {
+    expect(formatUtcTime(Temporal.PlainDateTime.from('2026-11-13T09:56:12.987'))).toBe(
+      '2026-11-13 09:56:12 UTC'
+    )
   })
 })
 

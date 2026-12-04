@@ -53,15 +53,20 @@ export const formatToCountdown = (duration: Duration) => {
 }
 
 /**
- * Return the duration left until the provided date, in UTC.
+ * Return the duration left from now until the provided date, in UTC.
  * Return undefined if there is no date or if the date is already reached.
  * @param date A date and time in UTC, without offset, as the server gives a `resend_date`.
+ * @param now The date and time now in UTC, by the clock that reaches the date: the server's for its
+ * dates, which the device's may be ahead of or behind.
  */
-export const getDurationUntil = (date?: string): Duration | undefined => {
+export const getDurationUntil = (
+  date: string | undefined,
+  now: Temporal.PlainDateTime
+): Duration | undefined => {
   if (date === undefined) {
     return undefined
   }
-  const duration = Temporal.PlainDateTime.from(date).since(Temporal.Now.plainDateTimeISO('UTC'))
+  const duration = Temporal.PlainDateTime.from(date).since(now)
   if (duration.sign <= 0) {
     return undefined
   }
