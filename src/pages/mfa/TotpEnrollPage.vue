@@ -1,45 +1,64 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
-import { injectRequired, useSubmission } from '@/utils/VueUtils'
+import CommonNumberedStep from '@/components/CommonNumberedStep.vue'
+import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useForm } from 'vee-validate'
-import { object, string } from 'yup'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import type { TotpEnrollFlowResource } from '@/client/model/TotpEnrollFlowResource'
-import { SaAlert, SaButton } from '@sympauthy/design'
+import { SaAlert, SaButton, SaDisclosure } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
-import TotpQrCodeCard from '@/components/mfa/TotpQrCodeCard.vue'
+import TotpKey from '@/components/mfa/TotpKey.vue'
+import TotpQrCode from '@/components/mfa/TotpQrCode.vue'
+import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
+import { TOTP_CODE_LENGTH, usePrimaryInputTouch, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
-const router = useRouter()
 const totpApi = injectRequired(totpApiKey)
 
 const isLoading = ref(true)
 const fetchErrorMessage = ref<string | undefined>(undefined)
-const submitErrorMessage = ref<string | undefined>(undefined)
 const enrollData = ref<TotpEnrollFlowResource | undefined>(undefined)
 
-const validationSchema = object({
-  code: string().required().label(t('components.validation_code_input_field.label'))
-})
+const card = ref<InstanceType<typeof TitleContentCard>>()
+const totpKey = ref<InstanceType<typeof TotpKey>>()
+const openLink = ref<HTMLElement>()
+const qrCodeDisclosure = ref<HTMLElement>()
 
-const { handleSubmit, defineField, isSubmitting } = useForm({
-  validationSchema
-})
-const { busy, moveOn } = useSubmission(router, isSubmitting)
-defineField('code', {
-  validateOnBlur: false,
-  validateOnChange: false,
-  validateOnInput: false,
-  validateOnModelUpdate: false
+// A phone, which cannot scan a QR code on its own screen, opens its authenticator app instead.
+const touch = usePrimaryInputTouch()
+
+const {
+  codeField,
+  submitButton: confirmButton,
+  busy,
+  submitErrorMessage,
+  onSubmit
+} = useTotpCodeForm((code) => totpApi.confirmEnrollment(code), 'flow.mfa.totp.enroll.invalid_code')
+
+// Read before the layout changes: one that removes the control holding the focus hands it to
+// "Copy", which both layouts keep. The key and the code typed stay as they are.
+watch(touch, async () => {
+  const activeElement = document.activeElement
+  const removesFocus = [openLink.value, qrCodeDisclosure.value].some(
+    (element) => element !== undefined && element.contains(activeElement)
+  )
+  if (removesFocus) {
+    await nextTick()
+    totpKey.value?.focusCopy()
+  }
 })
 
 onMounted(async () => {
+  // No box takes the focus: on a phone it would open the keyboard over step 1, which comes first.
+  if (isReachedFromAnotherPage()) {
+    card.value?.focusTitle()
+  }
+
+  // Loaded once: each load generates a new key, which would make one already added useless.
   const response = await totpApi.fetchEnrollmentData()
   if (response instanceof SuccessApiResponse) {
     enrollData.value = response.content
@@ -48,25 +67,12 @@ onMounted(async () => {
   }
   isLoading.value = false
 })
-
-const onSubmit = handleSubmit(async (values, ctx) => {
-  submitErrorMessage.value = undefined
-
-  const response = await totpApi.confirmEnrollment(values['code'])
-  if (response instanceof SuccessApiResponse) {
-    await moveOn(response.content.redirect_url)
-  } else if (response.errorCode === 'flow.mfa.totp.invalid_code') {
-    ctx.setFieldError('code', getErrorMessage(response))
-  } else {
-    submitErrorMessage.value = getErrorMessage(response)
-  }
-})
 </script>
 
 <template>
   <base-page :cancel-disabled="busy" :cancel-url="enrollData?.cancel_url">
     <div class="flex justify-center w-full">
-      <title-content-card size="default" :loading="isLoading" :error="fetchErrorMessage">
+      <title-content-card ref="card" size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
           {{ t('pages.totp_enroll.title') }}
         </template>
@@ -76,21 +82,58 @@ const onSubmit = handleSubmit(async (values, ctx) => {
             {{ submitErrorMessage }}
           </sa-alert>
 
-          <totp-qr-code-card
-            v-if="enrollData"
-            :uri="enrollData.uri"
-            :secret="enrollData.secret"
-            :loading="false"
-          />
+          <form v-if="enrollData" class="flex flex-col gap-6" @submit="onSubmit">
+            <ol class="flex flex-col gap-6" role="list">
+              <!-- The key and "Copy" keep their place in both layouts, and so the focus on "Copy". -->
+              <common-numbered-step
+                :number="1"
+                :title="
+                  touch ? t('pages.totp_enroll.add.title') : t('pages.totp_enroll.scan.title')
+                "
+              >
+                <!-- What a device with no app for the link does with it is the browser's. -->
+                <a
+                  v-if="touch"
+                  ref="openLink"
+                  :href="enrollData.uri"
+                  class="sa-control sa-button-focus flex w-full items-center justify-center border-primary bg-transparent text-base font-semibold text-primary transition-colors hover:bg-primary-subtle"
+                >
+                  {{ t('pages.totp_enroll.add.open') }}
+                </a>
+                <template v-else>
+                  <p class="flow-small text-gray-500">
+                    {{ t('pages.totp_enroll.scan.apps', { count: TOTP_CODE_LENGTH }) }}
+                  </p>
+                  <totp-qr-code :uri="enrollData.uri" />
+                </template>
 
-          <p>
-            {{ t('pages.totp_enroll.confirm_instructions') }}
-          </p>
+                <p class="flow-small">
+                  {{ touch ? t('pages.totp_enroll.add.key') : t('pages.totp_enroll.scan.key') }}
+                </p>
+                <totp-key ref="totpKey" :secret="enrollData.secret" />
 
-          <form class="flex flex-col gap-4" @submit="onSubmit">
-            <validation-code-field autofocus :code-length="6" name="code" />
+                <!-- Drawn again, and so closed, each time the phone's layout is. -->
+                <div v-if="touch" ref="qrCodeDisclosure">
+                  <sa-disclosure :label="t('pages.totp_enroll.add.qr_code')">
+                    <totp-qr-code class="pt-2" :uri="enrollData.uri" />
+                  </sa-disclosure>
+                </div>
+              </common-numbered-step>
 
-            <sa-button :submitting="busy" size="large" type="submit">
+              <common-numbered-step
+                :number="2"
+                :title="t('pages.totp_enroll.code', { count: TOTP_CODE_LENGTH })"
+              >
+                <validation-code-field
+                  ref="codeField"
+                  :code-length="TOTP_CODE_LENGTH"
+                  name="code"
+                  :readonly="busy"
+                />
+              </common-numbered-step>
+            </ol>
+
+            <sa-button ref="confirmButton" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.totp_enroll.submit') }}
               </template>

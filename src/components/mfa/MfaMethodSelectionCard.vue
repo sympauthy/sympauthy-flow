@@ -1,30 +1,50 @@
 <script lang="ts" setup>
-import { DevicePhoneMobileIcon } from '@heroicons/vue/20/solid'
+import { ChevronRightIcon, DevicePhoneMobileIcon } from '@heroicons/vue/20/solid'
 import { SaButton } from '@sympauthy/design'
-import type { Component } from 'vue'
+import { type Component, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { redirectOrPush } from '@/utils/VueUtils'
+import { isClickInPlace, redirectOrPush } from '@/utils/VueUtils'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 
 interface Props {
   methods: MfaMethodResource[]
-  titleKey: string
-  descriptionKey: string
+  /** Whether the person enrolls a method or is challenged with one, which words each row. */
+  mfaKind: 'enrollment' | 'challenge'
+  title: string
+  description: string
   skipRedirectUrl?: string
 }
 
 const props = defineProps<Props>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const router = useRouter()
+
+const card = ref<InstanceType<typeof TitleContentCard>>()
 
 const methodIcons: Record<string, Component> = {
   totp: DevicePhoneMobileIcon
 }
 
-const onSelectMethod = async (method: MfaMethodResource) => {
+// A method the page does not know is named by its `method`, and says nothing of what it needs.
+const getMethodName = (method: MfaMethodResource) => {
+  const key = `pages.mfa.methods.${method.method}.name`
+  return te(key) ? t(key) : method.method
+}
+
+const getMethodLine = (method: MfaMethodResource) => {
+  const key = `pages.mfa.methods.${method.method}.${props.mfaKind}`
+  return te(key) ? t(key) : undefined
+}
+
+const onSelectMethod = async (event: MouseEvent, method: MfaMethodResource) => {
+  // A link opened in another tab or window is a full page load, which the app does not take over.
+  if (!isClickInPlace(event)) {
+    return
+  }
+  event.preventDefault()
   await redirectOrPush(router, method.redirect_url)
 }
 
@@ -33,36 +53,60 @@ const onSkip = async () => {
     await redirectOrPush(router, props.skipRedirectUrl)
   }
 }
+
+/** Put the focus on the card's title. */
+function focusTitle() {
+  card.value?.focusTitle()
+}
+
+defineExpose({ focusTitle })
 </script>
 
 <template>
-  <title-content-card size="default">
+  <title-content-card ref="card" size="default">
     <template v-slot:title>
-      {{ t(titleKey) }}
+      {{ title }}
     </template>
 
     <template v-slot:default>
       <p>
-        {{ t(descriptionKey) }}
+        {{ description }}
       </p>
 
-      <sa-button
-        v-for="method in methods"
-        :key="method.method"
-        variant="outline"
-        :icon="methodIcons[method.method]"
-        size="large"
-        type="button"
-        @click="onSelectMethod(method)"
-      >
-        <template v-slot:default>
-          {{ t(`pages.mfa.methods.${method.method}`, method.method) }}
-        </template>
-      </sa-button>
+      <!-- A row is a choice, which an outline button, reading as an action, would not say. -->
+      <ul class="flex flex-col gap-3" role="list">
+        <li v-for="method in methods" :key="method.method">
+          <a
+            :href="method.redirect_url"
+            class="sa-button-focus flex min-h-control w-full items-center gap-3 rounded-md border border-gray-200 px-4 py-3 transition-colors hover:border-primary hover:bg-primary-subtle"
+            @click="onSelectMethod($event, method)"
+          >
+            <component
+              :is="methodIcons[method.method]"
+              v-if="methodIcons[method.method]"
+              aria-hidden="true"
+              class="size-5 shrink-0 text-primary"
+            />
+            <span class="flex min-w-0 flex-auto flex-col">
+              <span class="font-semibold text-gray-900">{{ getMethodName(method) }}</span>
+              <span v-if="getMethodLine(method)" class="flow-small text-gray-500">
+                {{ getMethodLine(method) }}
+              </span>
+            </span>
+            <ChevronRightIcon aria-hidden="true" class="size-5 shrink-0 text-gray-500" />
+          </a>
+        </li>
+      </ul>
 
-      <div v-if="skipRedirectUrl" class="text-center">
-        <a class="sa-link" @click="onSkip">{{ t('pages.mfa.skip') }}</a>
-      </div>
+      <!-- A button rather than a link: skipping records on the session that the person skipped. -->
+      <sa-button
+        v-if="skipRedirectUrl"
+        class="self-center"
+        :label="t('pages.mfa.skip')"
+        type="button"
+        variant="text"
+        @click="onSkip"
+      />
     </template>
   </title-content-card>
 </template>

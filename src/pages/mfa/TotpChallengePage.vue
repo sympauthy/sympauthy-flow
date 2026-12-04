@@ -1,51 +1,23 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
-import { injectRequired, useSubmission } from '@/utils/VueUtils'
+import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useForm } from 'vee-validate'
-import { object, string } from 'yup'
-import { SuccessApiResponse } from '@/client/SuccessApiResponse'
-import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
+import { TOTP_CODE_LENGTH, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
-const router = useRouter()
 const totpApi = injectRequired(totpApiKey)
 
-const submitErrorMessage = ref<string | undefined>(undefined)
-
-const validationSchema = object({
-  code: string().required().label(t('components.validation_code_input_field.label'))
-})
-
-const { handleSubmit, defineField, isSubmitting } = useForm({
-  validationSchema
-})
-const { busy, moveOn } = useSubmission(router, isSubmitting)
-defineField('code', {
-  validateOnBlur: false,
-  validateOnChange: false,
-  validateOnInput: false,
-  validateOnModelUpdate: false
-})
-
-const onSubmit = handleSubmit(async (values, ctx) => {
-  submitErrorMessage.value = undefined
-
-  const response = await totpApi.submitChallenge(values['code'])
-  if (response instanceof SuccessApiResponse) {
-    await moveOn(response.content.redirect_url)
-  } else if (response.errorCode === 'flow.mfa.totp.invalid_code') {
-    ctx.setFieldError('code', getErrorMessage(response))
-  } else {
-    submitErrorMessage.value = getErrorMessage(response)
-  }
-})
+const {
+  codeField,
+  submitButton: verifyButton,
+  busy,
+  submitErrorMessage,
+  onSubmit
+} = useTotpCodeForm((code) => totpApi.submitChallenge(code), 'flow.mfa.totp.challenge.invalid_code')
 </script>
 
 <template>
@@ -61,14 +33,22 @@ const onSubmit = handleSubmit(async (values, ctx) => {
             {{ submitErrorMessage }}
           </sa-alert>
 
+          <!-- Not the account the code is for: the challenge does not publish it. -->
           <p>
-            {{ t('pages.totp_challenge.description') }}
+            {{ t('pages.totp_challenge.description', { count: TOTP_CODE_LENGTH }) }}
           </p>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
-            <validation-code-field autofocus :code-length="6" name="code" />
+            <!-- The page asks for one thing, and opens on it. -->
+            <validation-code-field
+              ref="codeField"
+              autofocus
+              :code-length="TOTP_CODE_LENGTH"
+              name="code"
+              :readonly="busy"
+            />
 
-            <sa-button :submitting="busy" size="large" type="submit">
+            <sa-button ref="verifyButton" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.totp_challenge.submit') }}
               </template>

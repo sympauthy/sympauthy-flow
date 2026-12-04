@@ -26,6 +26,7 @@ import { isArrayNotEmpty } from '@/utils/ArrayUtils.ts'
 import { isString, isStringNotBlankNorEmpty, isStringNotEmpty } from '@/utils/StringUtils.ts'
 import type { ErrorApiResponse } from '@/client/ErrorApiResponse'
 import type { SessionContextService } from '@/services/SessionContextService'
+import { followArrivals } from '@/utils/FocusUtils'
 
 /**
  * Return the state the route carries, or undefined when it carries none: an empty or blank state
@@ -330,6 +331,8 @@ export function makeRouter(
       await sessionContextService.load(state)
     }
   })
+
+  followArrivals(router)
 
   return router
 }
