@@ -36,7 +36,8 @@
     },
     "validation_code_input_field": {
       "label": "Validation code",
-      "digit": "Digit {0}"
+      "digit": "Digit {0}",
+      "incomplete": "Enter all {count} digits of the code"
     },
     "password_rules": {
       "min_length": {
@@ -114,7 +115,6 @@
         "email": "We sent a code to your email address. Enter it to confirm this address.",
         "sms": "We sent a code to your phone number. Enter it to confirm this number."
       },
-      "incomplete": "Enter all {count} digits of the code",
       "resend": {
         "waiting": "Didn't get it? Resend in {time}",
         "action": "Didn't get it? {action}",
@@ -131,28 +131,46 @@
     "mfa": {
       "enrollment": {
         "title": "Set up two-factor authentication",
-        "description": "Choose a second factor to secure your account."
+        "description": "A second step is required when you sign in. Choose how you will confirm it's you."
+      },
+      "optional_enrollment": {
+        "title": "Protect your account",
+        "description": "Add a second step when you sign in, so a stolen password is not enough."
       },
       "challenge": {
-        "title": "Two-factor authentication",
-        "description": "Choose a second factor to verify your identity."
+        "title": "Confirm it's you",
+        "description": "Choose how to confirm your identity."
       },
-      "skip": "Skip",
+      "skip": "Skip for now",
       "methods": {
-        "totp": "Authenticator app"
+        "totp": {
+          "name": "Authenticator app",
+          "enrollment": "Get codes from 1Password, Google Authenticator or a similar app",
+          "challenge": "Enter the code your app shows"
+        }
       }
     },
     "totp_challenge": {
-      "title": "Authenticator app",
-      "description": "Enter the 6-digit code from your authenticator app.",
+      "title": "Enter your authentication code",
+      "description": "Open your authenticator app and enter the {count}-digit code it shows.",
       "submit": "Verify",
       "submitting": "Verifying..."
     },
     "totp_enroll": {
-      "title": "Set up authenticator app",
-      "scan_instructions": "Scan this QR code with your authenticator app (Google Authenticator, Authy, Bitwarden, 1Password, …)",
-      "manual_entry": "Or enter this key manually:",
-      "confirm_instructions": "Enter the 6-digit code shown by the app to confirm setup.",
+      "title": "Set up your authenticator app",
+      "scan": {
+        "title": "Scan this QR code with your authenticator app",
+        "apps": "1Password, Google Authenticator, Bitwarden or any app that shows {count}-digit codes.",
+        "key": "Can't scan it? Enter this key instead:"
+      },
+      "add": {
+        "title": "Add this account to your authenticator app",
+        "open": "Open in authenticator app",
+        "key": "Or enter this key in the app:",
+        "qr_code": "Show a QR code for another device"
+      },
+      "code": "Enter the {count}-digit code it shows",
+      "qr_code": "QR code of the key",
       "submit": "Confirm",
       "submitting": "Confirming...",
       "copy": "Copy",

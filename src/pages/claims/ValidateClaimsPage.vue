@@ -2,15 +2,7 @@
 import BasePage from '@/components/BasePage.vue'
 import { injectRequired, useSubmission } from '@/utils/VueUtils'
 import { claimsValidationApiKey } from '@/client/api/ClaimsValidationApi'
-import {
-  computed,
-  type ComponentPublicInstance,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  ref,
-  watch
-} from 'vue'
+import { computed, type ComponentPublicInstance, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
@@ -28,6 +20,7 @@ import type { ClaimsValidationFlowResource } from '@/client/model/ClaimsValidati
 import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import { Temporal } from '@js-temporal/polyfill'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
+import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
 
 // The boxes the page draws, whatever length the deployment sets for its codes.
 const codeLength = 6
@@ -54,23 +47,27 @@ const cancelUrl = ref<string>()
 let refreshInterval: number | undefined = undefined
 
 const codeField = ref<InstanceType<typeof ValidationCodeField>>()
-const verifyButton = ref<ComponentPublicInstance>()
 const resendButton = ref<ComponentPublicInstance>()
-// "Verify" cannot hold the focus while it reads "Verifying...": a person who pressed it gets it back.
-let verifyHadFocus = false
-let refocusVerify = false
 
 const fetchErrorMessage = ref<string | undefined>(undefined)
 const submitErrorMessage = ref<string | undefined>(undefined)
 
 const validationSchema = object({
-  code: string().required(t('pages.validate_claims.incomplete', { count: codeLength }))
+  code: string().required(
+    t('components.validation_code_input_field.incomplete', { count: codeLength })
+  )
 })
 
 const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+// "Verify" cannot hold the focus while it reads "Verifying...": a person who pressed it gets it back.
+const {
+  submitButton: verifyButton,
+  wrapSubmit,
+  giveFocusBack: giveVerifyFocusBack
+} = useSubmitButtonFocus(busy)
 defineField('code', {
   validateOnBlur: false,
   validateOnChange: false,
@@ -100,14 +97,6 @@ const resendLineKeypath = computed(() => {
     ? 'pages.validate_claims.resend.action_spam'
     : 'pages.validate_claims.resend.action'
 })
-
-/**
- * Whether the focus has left every element but [element], which a disabled button may keep.
- */
-const isFocusLost = (element?: HTMLElement) => {
-  const activeElement = document.activeElement
-  return activeElement === null || activeElement === document.body || activeElement === element
-}
 
 const updateDurationToWaitBeforeResend = () => {
   durationToWaitBeforeResend.value = getDurationToWaitBeforeResend(validationCode.value)
@@ -208,7 +197,7 @@ const submit = handleSubmit(
         'Cannot submit validation code: validationCode is undefined. The server may have returned a redirect_url that was not handled.'
       )
       submitErrorMessage.value = t('common.unreachable_state')
-      refocusVerify = verifyHadFocus
+      giveVerifyFocusBack()
       return
     }
     submitErrorMessage.value = undefined
@@ -226,7 +215,7 @@ const submit = handleSubmit(
     } else {
       // A refusal that is no box's moves no focus, but the one "Verify" lost while it was checked.
       submitErrorMessage.value = getErrorMessage(response)
-      refocusVerify = verifyHadFocus
+      giveVerifyFocusBack()
     }
   },
   () => {
@@ -234,26 +223,8 @@ const submit = handleSubmit(
   }
 )
 
-const onSubmit = (event: Event) => {
-  // Read before "Verify" is disabled, which takes the focus from it.
-  const verifyButtonElement = verifyButton.value?.$el as HTMLElement | undefined
-  verifyHadFocus =
-    verifyButtonElement !== undefined && document.activeElement === verifyButtonElement
-  return submit(event)
-}
-
-// Once "Verify" can be pressed again, unless the person put the focus elsewhere meanwhile.
-watch(busy, async (isBusy) => {
-  if (isBusy || !refocusVerify) {
-    return
-  }
-  refocusVerify = false
-  await nextTick()
-  const verifyButtonElement = verifyButton.value?.$el as HTMLElement | undefined
-  if (isFocusLost(verifyButtonElement)) {
-    verifyButtonElement?.focus()
-  }
-})
+// Reads whether "Verify" has the focus before it is disabled, which takes the focus from it.
+const onSubmit = wrapSubmit(submit)
 
 onMounted(async () => {
   if (media === undefined) {
