@@ -13,6 +13,10 @@ export type ResetPasswordValidationFlowResource = FlowStepResource & {
   login?: string
   /** Date and time at which a new code can be asked for, in UTC. */
   resend_date?: string
+  /**
+   * Number of digits of the code, as the deployment configures it: the same whatever login was typed.
+   */
+  code_length?: number
   redirect_url?: string
 }
 
@@ -26,6 +30,11 @@ export const resetPasswordValidationFlowResourceSchema: JSONSchemaType<ResetPass
       },
       resend_date: {
         type: 'string',
+        nullable: true
+      },
+      code_length: {
+        type: 'integer',
+        minimum: 1,
         nullable: true
       },
       ...flowStepResourceProperties,
