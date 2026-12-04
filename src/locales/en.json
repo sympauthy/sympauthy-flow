@@ -36,7 +36,7 @@
     },
     "validation_code_input_field": {
       "label": "Validation code",
-      "digit": "Digit {0}",
+      "digit": "Digit {0} of {1}",
       "incomplete": "Enter all {count} digits of the code"
     },
     "password_rules": {
@@ -83,7 +83,7 @@
       },
       "validate": {
         "title": "Check your email",
-        "description": "If an account uses {login}, we sent a code to its email address. Nothing yet? Check the spelling, and use the {identifier} you signed up with.",
+        "description": "If an account uses {login}, we sent a code of {count} digits to its email address. Nothing yet? Check the spelling, and use the {identifier} you signed up with.",
         "submit": "Verify",
         "submitting": "Verifying...",
         "resend": {
@@ -112,8 +112,8 @@
         "other": "Enter your code"
       },
       "description": {
-        "email": "We sent a code to your email address. Enter it to confirm this address.",
-        "sms": "We sent a code to your phone number. Enter it to confirm this number."
+        "email": "We sent a code of {count} digits to your email address. Enter it to confirm this address.",
+        "sms": "We sent a code of {count} digits to your phone number. Enter it to confirm this number."
       },
       "resend": {
         "waiting": "Didn't get it? Resend in {time}",

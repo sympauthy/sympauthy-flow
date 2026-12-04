@@ -56,7 +56,9 @@ const loginLabel = computed(() =>
 )
 
 const validationSchema = object({
-  code: string().required().label(t('components.validation_code_input_field.label'))
+  code: string().required(() =>
+    t('components.validation_code_input_field.incomplete', { count: codeLength.value })
+  )
 })
 
 const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
@@ -184,10 +186,16 @@ onUnmounted(() => {
               <strong>{{ login }}</strong>
             </template>
             <template v-slot:identifier>{{ loginLabel }}</template>
+            <template v-slot:count>{{ codeLength }}</template>
           </i18n-t>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
-            <validation-code-field ref="codeField" autofocus :code-length="codeLength" name="code" />
+            <validation-code-field
+              ref="codeField"
+              autofocus
+              :code-length="codeLength"
+              name="code"
+            />
 
             <!-- Not while a resend is in flight: a resend that went through clears the boxes. -->
             <sa-button :disabled="isResending" :submitting="busy" size="large" type="submit">

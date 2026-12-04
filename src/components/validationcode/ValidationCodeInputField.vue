@@ -289,7 +289,7 @@ watch(value, (newValue: string, oldValue: string) => {
         <input
           :aria-describedby="hasErrorMessage ? errorMessageId : undefined"
           :aria-invalid="hasErrorMessage || undefined"
-          :aria-label="t('components.validation_code_input_field.digit', [index + 1])"
+          :aria-label="t('components.validation_code_input_field.digit', [index + 1, codeLength])"
           :autocomplete="index === 0 ? 'one-time-code' : 'off'"
           :class="[
             inputFieldClasses,

@@ -15,5 +15,6 @@ describe('resetPasswordValidationFlowResourceSchema', () => {
 
   it('refuses a length no code can have', () => {
     expect(validate({ login: 'user@example.com', code_length: 0 })).toBe(false)
+    expect(validate({ login: 'user@example.com', code_length: 6.5 })).toBe(false)
   })
 })

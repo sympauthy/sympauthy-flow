@@ -234,7 +234,7 @@ onMounted(async () => {
 
           <!-- Not where the code went: the step does not publish it. -->
           <p v-if="mediaKey !== 'other'">
-            {{ t(`pages.validate_claims.description.${mediaKey}`) }}
+            {{ t(`pages.validate_claims.description.${mediaKey}`, { count: codeLength }) }}
           </p>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
