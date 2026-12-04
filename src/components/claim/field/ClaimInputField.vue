@@ -9,6 +9,7 @@ import LocaleClaimInputField from '@/components/claim/field/LocaleClaimInputFiel
 import PhoneNumberClaimInputField from '@/components/claim/field/PhoneNumberClaimInputField.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getOwn } from '@/utils/ObjectUtils'
 
 interface Props {
   options: ClaimInputFieldOptions
@@ -43,7 +44,7 @@ const FIELDS: Partial<Record<ClaimType, Component>> = {
 
 const { t } = useI18n()
 
-const field = FIELDS[props.options.claim.type] ?? StringClaimInputField
+const field = getOwn(FIELDS, props.options.claim.type) ?? StringClaimInputField
 // A claim the invitation locks is the person's to read, not to change: the hint says why.
 const locked = props.options.claim.locked === true
 const hint = computed(

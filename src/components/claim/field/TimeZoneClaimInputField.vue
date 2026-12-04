@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { ClaimInputFieldOptions } from '@/services/ClaimFormService'
 import { SaCombobox, SaField } from '@sympauthy/design'
-import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { injectRequired } from '@/utils/VueUtils'
@@ -18,8 +17,7 @@ import {
   toTimeZoneOption,
   toTimeZoneOptions
 } from '@/utils/TimeZoneUtils'
-import { isLeavingPicker, startsOnDetected } from '@/utils/PickerUtils'
-import { useFieldChecks } from '@/utils/FormUtils'
+import { usePickerField } from '@/utils/PickerUtils'
 import { OpenIdClaim } from '@/utils/OpenIdClaim'
 
 interface Props {
@@ -44,21 +42,12 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n()
 const timeZoneApi = injectRequired(timeZoneApiKey)
-const { checkedOnChange, left } = useFieldChecks()
 
-// we don't provide any rules here because we are using form-level validation
-// https://vee-validate.logaretm.com/v4/guide/validation#form-level-validation
-const {
-  value,
-  errorMessage: validationErrorMessage,
-  handleBlur,
-  handleChange,
-  setValue
-} = useField<string | undefined>(() => props.options.claim.id, undefined, {
-  validateOnValueUpdate: checkedOnChange
-})
-
-const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
+const { value, error, hint, pick, startOnDetected, onFocusOut } = usePickerField(
+  props,
+  OpenIdClaim.ZONEINFO,
+  () => t('components.tz_claim_input_field.detected')
+)
 
 // A locked time zone never opens its list, so it has no list to load. Any other is loading from its
 // first draw, so that the combobox is not drawn before it.
@@ -97,29 +86,12 @@ const deviceTimeZone = getDeviceTimeZone()
 // The list may name the device's time zone by another of its names.
 const suggestedTimeZone = computed(() => findTimeZoneOption(listedOptions.value, deviceTimeZone))
 
-// The device's time zone the field started on, where it started on it.
-const detectedTimeZone = ref<string>()
-const shownHint = computed(() =>
-  detectedTimeZone.value !== undefined && value.value === detectedTimeZone.value
-    ? t('components.tz_claim_input_field.detected')
-    : props.hint
-)
-
-function onFocusOut(event: FocusEvent) {
-  if (isLeavingPicker(event)) {
-    left(event, handleBlur)
-  }
-}
-
 onMounted(async () => {
   if (props.locked) {
     return
   }
   await loadTimeZones()
-  if (startsOnDetected(props.options.claim, OpenIdClaim.ZONEINFO) && suggestedTimeZone.value) {
-    detectedTimeZone.value = suggestedTimeZone.value
-    setValue(suggestedTimeZone.value, false)
-  }
+  startOnDetected(suggestedTimeZone.value)
 })
 </script>
 
@@ -127,7 +99,7 @@ onMounted(async () => {
   <sa-field
     :error="error"
     :for="options.claim.id"
-    :hint="shownHint"
+    :hint="hint"
     :label="options.claim.name"
     :optional="optional"
   >
@@ -144,7 +116,7 @@ onMounted(async () => {
       :suggested-label="t('components.tz_claim_input_field.suggested')"
       :suggested-value="suggestedTimeZone"
       @focusout="onFocusOut"
-      @update:model-value="handleChange"
+      @update:model-value="pick"
     />
     <common-field-skeleton v-else />
   </sa-field>

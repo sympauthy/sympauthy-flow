@@ -33,7 +33,9 @@ export function useDisplayNameFollowing(form: DisplayNameForm, parts: Ref<Array<
   let written: string | undefined
 
   function write() {
-    written = joinNameParts(parts.value.map((part) => form.values[part]))
+    // Left without a value while no part holds one, so that a display name nobody filled in is not
+    // sent, as no untouched field is.
+    written = joinNameParts(parts.value.map((part) => form.values[part])) || undefined
     form.setFieldValue(OpenIdClaim.NAME, written, false)
   }
 

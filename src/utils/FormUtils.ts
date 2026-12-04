@@ -16,6 +16,7 @@ import {
   getErrorMessage,
   getErrorMessageForProperties
 } from '@/client/ErrorApiResponse'
+import { getOwn } from '@/utils/ObjectUtils'
 
 /** A form checking its fields as the person leaves them, rather than as they type. */
 export interface CheckedOnLeave {
@@ -129,7 +130,7 @@ export function useFormErrors(form: ValidatedForm, fields: Ref<Array<string>>) {
   /** The error each field shows, in the order of the fields, as the summary lists them. */
   const shownErrors = computed<Array<SaErrorSummaryError>>(() =>
     fields.value.flatMap((field) => {
-      const message = serverErrors.value[field] ?? form.errors.value[field]
+      const message = getOwn(serverErrors.value, field) ?? getOwn(form.errors.value, field)
       return message ? [{ for: field, message }] : []
     })
   )

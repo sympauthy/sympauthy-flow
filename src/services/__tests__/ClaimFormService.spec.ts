@@ -245,6 +245,11 @@ describe('ClaimFormService.getClaimSections', () => {
       claim('employee_id', 'employment', { group_name: 'Employment' })
     ])
     expect(sections[0]?.groupName).toBe('Employment')
+    const named = service.getClaimSections([
+      claim('employee_id', 'employment', { group_name: null as unknown as undefined }),
+      claim('manager_email', 'employment', { group_name: 'Employment' })
+    ])
+    expect(named[0]?.groupName).toBe('Employment')
   })
 
   it('heads a group of one field unless the field is one of its own standard claims', () => {
@@ -343,6 +348,12 @@ describe('ClaimFormService.getSchemaForClaim', () => {
     )
     expect(errorOf(birthdate, { day: '31', month: '02', year: '2000' })).toBe('Enter a real date')
     expect(errorOf(birthdate, '1815-12-09')).toBeUndefined()
+  })
+
+  it('takes whatever a claim the invitation locks holds, which the person cannot change', () => {
+    const birthdate = claim({ id: 'birthdate', type: 'date', locked: true })
+    expect(errorOf(service.getSchemaForClaim(birthdate), '1990')).toBeUndefined()
+    expect(errorOf(service.getSchemaForClaim(birthdate), 'December 9')).toBeUndefined()
   })
 
   it('keeps refusing a phone number that is not in E.164 format', () => {

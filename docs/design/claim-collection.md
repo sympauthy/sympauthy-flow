@@ -31,7 +31,8 @@ such as where the client shows a profile picture. A field the invitation locks s
 the invitation in its place, and a value filled in from the device says so while it shows.
 
 **A claim the invitation locks is drawn filled in and read-only.** It keeps its place in its group,
-and says it is set by the invitation.
+and says it is set by the invitation. It is never checked, since the person could not fix what it
+holds.
 
 ### What the device knows
 

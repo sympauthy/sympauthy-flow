@@ -5,6 +5,7 @@ import { isStandardClaimGroup } from '@/client/model/config/ClaimGroup'
 import { useSessionContext } from '@/stores/SessionContextStore'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { getOwn } from '@/utils/ObjectUtils'
 
 /**
  * The fields of the claims page, a group at a time: each group a fieldset headed by its name and
@@ -68,8 +69,8 @@ function getHeading(section: ClaimSection): string {
               v-for="options of row"
               :key="options.getId()"
               :disabled="disabled"
-              :error-message="errorMessages?.[options.claim.id]"
-              :hint="hints?.[options.claim.id]"
+              :error-message="getOwn(errorMessages, options.claim.id)"
+              :hint="getOwn(hints, options.claim.id)"
               :loading="loading"
               :optional="!options.claim.required && !options.claim.locked"
               :options="options"

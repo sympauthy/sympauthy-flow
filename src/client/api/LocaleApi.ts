@@ -16,7 +16,7 @@ export class LocaleApi extends AbstractApi {
   ): Promise<SuccessApiResponse<Array<LocaleResource>> | ErrorApiResponse> {
     return this.get({
       authenticated: true,
-      path: `/api/v1/flow/claims/${claim}/locales`,
+      path: `/api/v1/flow/claims/${encodeURIComponent(claim)}/locales`,
       schema: {
         type: 'array',
         items: {

@@ -108,7 +108,8 @@ function onFocusOut(event: FocusEvent) {
       role="group"
       @focusout="onFocusOut"
     >
-      <div class="flex w-16 shrink-0 flex-col gap-1">
+      <!-- A locked part draws a lock where its digits would go, so it is wider. -->
+      <div :class="locked ? 'w-20' : 'w-16'" class="flex shrink-0 flex-col gap-1">
         <label :for="options.claim.id" class="text-sm text-gray-500">
           {{ t('components.date_claim_input_field.day') }}
         </label>
@@ -147,7 +148,7 @@ function onFocusOut(event: FocusEvent) {
           </option>
         </sa-select>
       </div>
-      <div class="flex w-20 shrink-0 flex-col gap-1">
+      <div :class="locked ? 'w-24' : 'w-20'" class="flex shrink-0 flex-col gap-1">
         <label :for="yearId" class="text-sm text-gray-500">
           {{ t('components.date_claim_input_field.year') }}
         </label>

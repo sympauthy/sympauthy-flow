@@ -1,5 +1,6 @@
 import type { SaListboxOption } from '@sympauthy/design'
 import type { LocaleResource } from '@/client/model/LocaleResource'
+import { insertSorted } from '@/utils/ArrayUtils'
 
 /** The option a language is listed as: its name in its own language, with its tag beside it. */
 function toLanguageOption(locale: LocaleResource): SaListboxOption {
@@ -19,10 +20,8 @@ export function toLanguageOptions(
   if (!chosen || locales.some((it) => it.id === chosen)) {
     return options
   }
-  const option = { value: chosen, label: chosen }
-  // The server sorts its tags as text, code unit by code unit, as `>` compares them.
-  const index = options.findIndex((it) => it.value > chosen)
-  return index < 0
-    ? [...options, option]
-    : [...options.slice(0, index), option, ...options.slice(index)]
+  // The server sorts its tags as text, code unit by code unit, as `<` and `>` compare them.
+  return insertSorted(options, { value: chosen, label: chosen }, (a, b) =>
+    a.value < b.value ? -1 : a.value > b.value ? 1 : 0
+  )
 }

@@ -221,7 +221,12 @@ export class ClaimFormService {
     const claimsByGroup = new Map<ClaimGroup | undefined, Array<ClaimWithValues>>()
     for (const claim of claims) {
       const group = claim.group || undefined
-      claimsByGroup.set(group, [...(claimsByGroup.get(group) ?? []), claim])
+      const groupClaims = claimsByGroup.get(group)
+      if (groupClaims) {
+        groupClaims.push(claim)
+      } else {
+        claimsByGroup.set(group, [claim])
+      }
     }
     const declaredGroups = [...claimsByGroup.keys()].filter(
       (group): group is ClaimGroup => group !== undefined && !isStandardClaimGroup(group)
@@ -236,7 +241,7 @@ export class ClaimFormService {
       return [
         {
           group,
-          groupName: groupClaims.find((it) => it.group_name !== undefined)?.group_name,
+          groupName: groupClaims.find((it) => it.group_name != null)?.group_name ?? undefined,
           headed: !(
             isStandardClaimGroup(group) &&
             drawnClaims.length === 1 &&
@@ -335,9 +340,13 @@ export class ClaimFormService {
   /**
    * Return a Yup schema checking the field the claims page draws for a claim. A field left empty, or
    * holding only spaces, is refused when the claim is required, in words saying what to enter. A
-   * date is checked whole, and a phone number in E.164.
+   * date is checked whole, and a phone number in E.164. A claim the invitation locks is not checked:
+   * the person could not change what it holds.
    */
   getSchemaForClaim(claim: ClaimConfiguration): Schema {
+    if (claim.locked) {
+      return checkedValue(() => undefined)
+    }
     if (claim.type === 'date') {
       return checkedValue((value) => {
         const error = getDateError(value)

@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { ClaimInputFieldOptions } from '@/services/ClaimFormService'
 import { SaCombobox, SaField } from '@sympauthy/design'
-import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { injectRequired } from '@/utils/VueUtils'
@@ -11,8 +10,7 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import CommonFieldSkeleton from '@/components/CommonFieldSkeleton.vue'
 import { toLanguageOptions } from '@/utils/LanguageUtils'
 import { findLocale, getBrowserLanguages } from '@/utils/LocaleUtils'
-import { isLeavingPicker, startsOnDetected } from '@/utils/PickerUtils'
-import { useFieldChecks } from '@/utils/FormUtils'
+import { usePickerField } from '@/utils/PickerUtils'
 import { OpenIdClaim } from '@/utils/OpenIdClaim'
 
 /** A language, picked from the ones the server lists for the claim. The field holds its tag. */
@@ -38,19 +36,12 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n()
 const localeApi = injectRequired(localeApiKey)
-const { checkedOnChange, left } = useFieldChecks()
 
-const {
-  value,
-  errorMessage: validationErrorMessage,
-  handleBlur,
-  handleChange,
-  setValue
-} = useField<string | undefined>(() => props.options.claim.id, undefined, {
-  validateOnValueUpdate: checkedOnChange
-})
-
-const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
+const { value, error, hint, pick, startOnDetected, onFocusOut } = usePickerField(
+  props,
+  OpenIdClaim.LOCALE,
+  () => t('components.locale_claim_input_field.detected')
+)
 
 // Loaded even for a locked language, which shows the name the list gives it. It is loading from its
 // first draw, so that the combobox is not drawn before it.
@@ -78,26 +69,9 @@ const suggestedLocale = computed(() =>
   )
 )
 
-// The browser's language the field started on, where it started on it.
-const detectedLocale = ref<string>()
-const shownHint = computed(() =>
-  detectedLocale.value !== undefined && value.value === detectedLocale.value
-    ? t('components.locale_claim_input_field.detected')
-    : props.hint
-)
-
-function onFocusOut(event: FocusEvent) {
-  if (isLeavingPicker(event)) {
-    left(event, handleBlur)
-  }
-}
-
 onMounted(async () => {
   await loadLocales()
-  if (startsOnDetected(props.options.claim, OpenIdClaim.LOCALE) && suggestedLocale.value) {
-    detectedLocale.value = suggestedLocale.value
-    setValue(suggestedLocale.value, false)
-  }
+  startOnDetected(suggestedLocale.value)
 })
 </script>
 
@@ -105,7 +79,7 @@ onMounted(async () => {
   <sa-field
     :error="error"
     :for="options.claim.id"
-    :hint="shownHint"
+    :hint="hint"
     :label="options.claim.name"
     :optional="optional"
   >
@@ -122,7 +96,7 @@ onMounted(async () => {
       :suggested-label="t('components.locale_claim_input_field.suggested')"
       :suggested-value="suggestedLocale"
       @focusout="onFocusOut"
-      @update:model-value="handleChange"
+      @update:model-value="pick"
     />
     <common-field-skeleton v-else />
   </sa-field>

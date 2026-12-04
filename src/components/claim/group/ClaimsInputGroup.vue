@@ -9,6 +9,7 @@ import AddressClaimsInputGroup from '@/components/claim/group/AddressClaimsInput
 import ClaimInputField from '@/components/claim/field/ClaimInputField.vue'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
 import { useI18n } from 'vue-i18n'
+import { getOwn } from '@/utils/ObjectUtils'
 
 interface Props {
   claims: Array<ClaimConfiguration>
@@ -38,7 +39,7 @@ const optionsArray = claimFormService.getOptionsForClaimConfigs(props.claims)
     <template v-if="options instanceof ClaimInputFieldOptions">
       <claim-input-field
         :disabled="disabled"
-        :error-message="errorMessages?.[options.claim.id]"
+        :error-message="getOwn(errorMessages, options.claim.id)"
         :loading="loading"
         :options="options"
         v-bind="$attrs"

@@ -30,6 +30,10 @@ describe('toDateParts', () => {
     expect(toDateParts('1815-12-09')).toEqual({ day: '9', month: '12', year: '1815' })
   })
 
+  it('reads a year alone into the year', () => {
+    expect(toDateParts('1990')).toEqual({ day: '', month: '', year: '1990' })
+  })
+
   it('reads no parts from an empty value or one that is no date', () => {
     expect(toDateParts(undefined)).toEqual({ day: '', month: '', year: '' })
     expect(toDateParts('December 9')).toEqual({ day: '', month: '', year: '' })
@@ -57,6 +61,10 @@ describe('getDateError', () => {
     expect(getDateError(undefined)).toBe('empty')
     expect(getDateError('December 9')).toBe('invalid')
     expect(getDateError('1815-12-09')).toBeUndefined()
+  })
+
+  it('asks for the rest of a date that is a year alone', () => {
+    expect(getDateError('1990')).toBe('incomplete')
   })
 })
 

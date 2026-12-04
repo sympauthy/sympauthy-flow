@@ -14,15 +14,21 @@ export type DateError = 'empty' | 'incomplete' | 'year' | 'invalid'
 /** A date as a claim holds it, `YYYY-MM-DD`, each part as long as the person may write it. */
 const ISO_DATE = /^(\d+)-(\d{1,2})-(\d{1,2})$/
 
+/** A year alone, which OpenID Connect allows a birthdate to be. */
+const YEAR = /^\d{4}$/
+
 const EMPTY_PARTS: DateParts = { day: '', month: '', year: '' }
 
 /**
- * Return the parts of a date field's value: the date a claim holds, as `1815-12-09`, the parts
- * themselves, or none of them for an empty value or one that is no date.
+ * Return the parts of a date field's value: the date a claim holds, as `1815-12-09`, the year
+ * alone, as `1815`, the parts themselves, or none of them for an empty value or one that is no date.
  */
 export function toDateParts(value: unknown): DateParts {
   if (typeof value === 'object' && value !== null) {
     return { ...EMPTY_PARTS, ...(value as Partial<DateParts>) }
+  }
+  if (typeof value === 'string' && YEAR.test(value)) {
+    return { ...EMPTY_PARTS, year: value }
   }
   const match = typeof value === 'string' ? ISO_DATE.exec(value) : null
   if (!match) {
@@ -59,14 +65,14 @@ export function isSameDateValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Return what is wrong with the value of a date field, or undefined where it is a real date. A text
- * that is not written `YYYY-MM-DD` is no real date.
+ * Return what is wrong with the value of a date field, or undefined where it is a real date. A year
+ * alone misses its day and month, and any other text not written `YYYY-MM-DD` is no real date.
  */
 export function getDateError(value: unknown): DateError | undefined {
   if (value == null || value === '') {
     return 'empty'
   }
-  if (typeof value === 'string' && !ISO_DATE.test(value)) {
+  if (typeof value === 'string' && !ISO_DATE.test(value) && !YEAR.test(value)) {
     return 'invalid'
   }
   return getDatePartsError(toDateParts(value))

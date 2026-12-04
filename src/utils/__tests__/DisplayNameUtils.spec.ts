@@ -38,6 +38,18 @@ describe('useDisplayNameFollowing', () => {
     expect(following.value).toBe(false)
   })
 
+  it('leaves a display name nobody filled in without a value, so that it is not sent', async () => {
+    const form = makeForm({})
+    useDisplayNameFollowing(form, ref(['given_name', 'family_name'])).start(false)
+    expect(form.values.name).toBeUndefined()
+
+    form.values.given_name = 'Ada'
+    await nextTick()
+    form.values.given_name = ''
+    await nextTick()
+    expect(form.values.name).toBeUndefined()
+  })
+
   it('starts on the name parts the step answers', () => {
     const form = makeForm({ given_name: 'Ada', family_name: 'Lovelace' })
     useDisplayNameFollowing(form, ref(['given_name', 'family_name'])).start(false)
