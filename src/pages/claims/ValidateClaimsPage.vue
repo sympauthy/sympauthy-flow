@@ -7,7 +7,10 @@ import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
-import type { ValidationCodeResource } from '@/client/model/ValidationCodeResource'
+import {
+  defaultValidationCodeLength,
+  type ValidationCodeResource
+} from '@/client/model/ValidationCodeResource'
 import { type SubmissionContext, useForm } from 'vee-validate'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { object, string } from 'yup'
@@ -18,9 +21,6 @@ import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
 import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
 import { useCountdownTo } from '@/utils/CountdownUtils'
-
-// The boxes the page draws, whatever length the deployment sets for its codes.
-const codeLength = 6
 
 const { t } = useI18n()
 const route = useRoute()
@@ -39,6 +39,8 @@ const media = route.query.media?.toString()
 const mediaKey = media === 'email' || media === 'sms' ? media : 'other'
 
 const validationCode = ref<ValidationCodeResource | undefined>(undefined)
+// The boxes the page draws, as many as the deployment's codes have digits.
+const codeLength = ref(defaultValidationCodeLength)
 const durationToWaitBeforeResend = useCountdownTo(computed(() => validationCode.value?.resend_date))
 const cancelUrl = ref<string>()
 
@@ -49,8 +51,8 @@ const fetchErrorMessage = ref<string | undefined>(undefined)
 const submitErrorMessage = ref<string | undefined>(undefined)
 
 const validationSchema = object({
-  code: string().required(
-    t('components.validation_code_input_field.incomplete', { count: codeLength })
+  code: string().required(() =>
+    t('components.validation_code_input_field.incomplete', { count: codeLength.value })
   )
 })
 
@@ -119,6 +121,7 @@ const handleValidationFlowResult = async (
     await moveOn(response.content.redirect_url)
   } else {
     validationCode.value = response.content.code
+    codeLength.value = response.content.code_length ?? defaultValidationCodeLength
     ctx?.resetForm()
   }
 }
@@ -229,7 +232,7 @@ onMounted(async () => {
             {{ submitErrorMessage }}
           </sa-alert>
 
-          <!-- Neither where the code went nor its length: the step publishes neither. -->
+          <!-- Not where the code went: the step does not publish it. -->
           <p v-if="mediaKey !== 'other'">
             {{ t(`pages.validate_claims.description.${mediaKey}`) }}
           </p>

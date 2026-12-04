@@ -1,5 +1,10 @@
 import type { JSONSchemaType } from 'ajv'
 
+/**
+ * Number of digits of a code sent by a server that does not publish one: the length it draws them at by default.
+ */
+export const defaultValidationCodeLength = 6
+
 export type ValidationCodeResource = {
   id: string
   media: string

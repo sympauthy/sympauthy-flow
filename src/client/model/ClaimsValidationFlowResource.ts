@@ -7,6 +7,8 @@ import { type FlowStepResource, flowStepResourceProperties } from '@/client/mode
 
 export type ClaimsValidationFlowResource = FlowStepResource & {
   code?: ValidationCodeResource
+  /** Number of digits of the code, as the deployment configures it. Absent beside `redirect_url`. */
+  code_length?: number
   redirect_url?: string
 }
 
@@ -15,6 +17,11 @@ export const claimValidationFlowResourceSchema: JSONSchemaType<ClaimsValidationF
   properties: {
     code: {
       ...validationCodeResourceSchema,
+      nullable: true
+    },
+    code_length: {
+      type: 'integer',
+      minimum: 1,
       nullable: true
     },
     ...flowStepResourceProperties,
