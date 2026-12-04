@@ -1,12 +1,13 @@
 <script lang="ts" setup>
 import { ChevronRightIcon, DevicePhoneMobileIcon } from '@heroicons/vue/20/solid'
 import { SaButton } from '@sympauthy/design'
-import { type Component, ref } from 'vue'
+import { type Component, computed, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { isClickInPlace, redirectOrPush } from '@/utils/VueUtils'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
+import { isStringNotEmpty } from '@/utils/StringUtils'
 
 interface Props {
   methods: MfaMethodResource[]
@@ -29,15 +30,18 @@ const methodIcons: Record<string, Component> = {
 }
 
 // A method the page does not know is named by its `method`, and says nothing of what it needs.
-const getMethodName = (method: MfaMethodResource) => {
-  const key = `pages.mfa.methods.${method.method}.name`
-  return te(key) ? t(key) : method.method
-}
-
-const getMethodLine = (method: MfaMethodResource) => {
-  const key = `pages.mfa.methods.${method.method}.${props.mfaKind}`
-  return te(key) ? t(key) : undefined
-}
+const rows = computed(() =>
+  props.methods.map((method) => {
+    const nameKey = `pages.mfa.methods.${method.method}.name`
+    const lineKey = `pages.mfa.methods.${method.method}.${props.mfaKind}`
+    return {
+      method,
+      icon: methodIcons[method.method],
+      name: te(nameKey) ? t(nameKey) : method.method,
+      line: te(lineKey) ? t(lineKey) : undefined
+    }
+  })
+)
 
 const onSelectMethod = async (event: MouseEvent, method: MfaMethodResource) => {
   // A link opened in another tab or window is a full page load, which the app does not take over.
@@ -75,23 +79,21 @@ defineExpose({ focusTitle })
 
       <!-- A row is a choice, which an outline button, reading as an action, would not say. -->
       <ul class="flex flex-col gap-3" role="list">
-        <li v-for="method in methods" :key="method.method">
+        <li v-for="row in rows" :key="row.method.method">
           <a
-            :href="method.redirect_url"
+            :href="row.method.redirect_url"
             class="sa-button-focus flex min-h-control w-full items-center gap-3 rounded-md border border-gray-200 px-4 py-3 transition-colors hover:border-primary hover:bg-primary-subtle"
-            @click="onSelectMethod($event, method)"
+            @click="onSelectMethod($event, row.method)"
           >
             <component
-              :is="methodIcons[method.method]"
-              v-if="methodIcons[method.method]"
+              :is="row.icon"
+              v-if="row.icon"
               aria-hidden="true"
               class="size-5 shrink-0 text-primary"
             />
             <span class="flex min-w-0 flex-auto flex-col">
-              <span class="font-semibold text-gray-900">{{ getMethodName(method) }}</span>
-              <span v-if="getMethodLine(method)" class="flow-small text-gray-500">
-                {{ getMethodLine(method) }}
-              </span>
+              <span class="font-semibold text-gray-900">{{ row.name }}</span>
+              <span v-if="row.line" class="flow-small text-gray-500">{{ row.line }}</span>
             </span>
             <ChevronRightIcon aria-hidden="true" class="size-5 shrink-0 text-gray-500" />
           </a>
@@ -100,7 +102,7 @@ defineExpose({ focusTitle })
 
       <!-- A button rather than a link: skipping records on the session that the person skipped. -->
       <sa-button
-        v-if="skipRedirectUrl"
+        v-if="isStringNotEmpty(skipRedirectUrl)"
         class="self-center"
         :label="t('pages.mfa.skip')"
         type="button"

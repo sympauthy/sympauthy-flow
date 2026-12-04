@@ -11,6 +11,7 @@ import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import MfaMethodSelectionCard from '@/components/mfa/MfaMethodSelectionCard.vue'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 import { isFocusLost, isReachedFromAnotherPage } from '@/utils/FocusUtils'
+import { isStringNotEmpty } from '@/utils/StringUtils'
 
 type MfaKind = 'enrollment' | 'challenge'
 
@@ -32,7 +33,7 @@ const methodCard = ref<InstanceType<typeof MfaMethodSelectionCard>>()
 // An enrollment the person may skip is worded as an offer. One without a skip is required, and
 // offers none, whatever the server does today.
 const messagesKey = computed(() =>
-  mfaKind === 'enrollment' && skipRedirectUrl.value !== undefined
+  mfaKind === 'enrollment' && isStringNotEmpty(skipRedirectUrl.value)
     ? 'pages.mfa.optional_enrollment'
     : `pages.mfa.${mfaKind}`
 )

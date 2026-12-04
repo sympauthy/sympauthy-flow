@@ -36,7 +36,8 @@ export function isFocusLost(element?: HTMLElement): boolean {
  * while it is on its way the button cannot be pressed, and does not hold the focus. A person who put
  * the focus elsewhere meanwhile keeps it there.
  *
- * `submitButton` is the template ref of the button.
+ * `submitButton` is the template ref of the button, and `wrapSubmit` wraps the form's submit
+ * handler, so that whether the button had the focus is read before the submission starts.
  */
 export function useSubmitButtonFocus(busy: Ref<boolean>) {
   const submitButton = ref<ComponentPublicInstance>()
@@ -45,10 +46,13 @@ export function useSubmitButtonFocus(busy: Ref<boolean>) {
 
   const element = () => submitButton.value?.$el as HTMLElement | undefined
 
-  /** Read whether the button has the focus, before the submission disables it. */
-  function readFocus() {
-    const buttonElement = element()
-    hadFocus = buttonElement !== undefined && document.activeElement === buttonElement
+  /** Read whether the button has the focus before running [submit], which disables it. */
+  function wrapSubmit<A extends unknown[], R>(submit: (...args: A) => R): (...args: A) => R {
+    return (...args) => {
+      const buttonElement = element()
+      hadFocus = buttonElement !== undefined && document.activeElement === buttonElement
+      return submit(...args)
+    }
   }
 
   /** Give the button back the focus once it can be pressed again, if it had it. */
@@ -68,5 +72,5 @@ export function useSubmitButtonFocus(busy: Ref<boolean>) {
     }
   })
 
-  return { submitButton, readFocus, giveFocusBack }
+  return { submitButton, wrapSubmit, giveFocusBack }
 }

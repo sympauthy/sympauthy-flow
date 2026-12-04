@@ -65,7 +65,7 @@ const { busy, moveOn } = useSubmission(router, isSubmitting)
 // "Verify" cannot hold the focus while it reads "Verifying...": a person who pressed it gets it back.
 const {
   submitButton: verifyButton,
-  readFocus: readVerifyFocus,
+  wrapSubmit,
   giveFocusBack: giveVerifyFocusBack
 } = useSubmitButtonFocus(busy)
 defineField('code', {
@@ -223,11 +223,8 @@ const submit = handleSubmit(
   }
 )
 
-const onSubmit = (event: Event) => {
-  // Read before "Verify" is disabled, which takes the focus from it.
-  readVerifyFocus()
-  return submit(event)
-}
+// Reads whether "Verify" has the focus before it is disabled, which takes the focus from it.
+const onSubmit = wrapSubmit(submit)
 
 onMounted(async () => {
   if (media === undefined) {

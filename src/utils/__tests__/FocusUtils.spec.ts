@@ -38,10 +38,11 @@ describe('isReachedFromAnotherPage', () => {
   it('stays as it was when a navigation is refused', async () => {
     const router = makeTestRouter()
     await router.push('/first')
+    await router.push('/second')
 
     await router.push('/refused')
 
-    expect(isReachedFromAnotherPage()).toBe(false)
+    expect(isReachedFromAnotherPage()).toBe(true)
   })
 })
 
@@ -67,18 +68,30 @@ describe('useSubmitButtonFocus', () => {
   // The watcher on `busy`, then the render it waits for.
   const settle = () => new Promise((resolve) => setTimeout(resolve))
 
-  // A disabled button does not hold the focus, which goes to the page.
-  async function submit(context: ReturnType<typeof setUp>, fails: boolean) {
-    context.readFocus()
-    context.busy.value = true
-    context.document.activeElement = context.body
-    await nextTick()
-    if (fails) {
-      context.giveFocusBack()
-    }
+  // A disabled button does not hold the focus, which goes to the page. [meanwhile] is what the
+  // person does while the submission is on its way.
+  async function submit(context: ReturnType<typeof setUp>, fails: boolean, meanwhile?: () => void) {
+    const onSubmit = context.wrapSubmit(async () => {
+      context.busy.value = true
+      context.document.activeElement = context.body
+      await nextTick()
+      if (fails) {
+        context.giveFocusBack()
+      }
+      meanwhile?.()
+    })
+    await onSubmit()
     context.busy.value = false
     await settle()
   }
+
+  it('runs the submit handler it wraps, and answers with its result', () => {
+    const context = setUp('button')
+    const handler = vi.fn((event: string) => `submitted ${event}`)
+
+    expect(context.wrapSubmit(handler)('event')).toBe('submitted event')
+    expect(handler).toHaveBeenCalledExactlyOnceWith('event')
+  })
 
   it('gives the button back the focus once a failed submission is over', async () => {
     const context = setUp('button')
@@ -106,14 +119,10 @@ describe('useSubmitButtonFocus', () => {
 
   it('leaves the focus where the person put it meanwhile', async () => {
     const context = setUp('button')
-    context.readFocus()
-    context.busy.value = true
-    await nextTick()
-    context.giveFocusBack()
-    context.document.activeElement = context.other
 
-    context.busy.value = false
-    await settle()
+    await submit(context, true, () => {
+      context.document.activeElement = context.other
+    })
 
     expect(context.button.focus).not.toHaveBeenCalled()
   })

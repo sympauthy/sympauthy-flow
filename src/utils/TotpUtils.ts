@@ -80,34 +80,30 @@ export function useTotpCodeForm(
     validateOnInput: false,
     validateOnModelUpdate: false
   })
-  const { submitButton, readFocus, giveFocusBack } = useSubmitButtonFocus(busy)
+  const { submitButton, wrapSubmit, giveFocusBack } = useSubmitButtonFocus(busy)
 
-  const submit = handleSubmit(
-    async (values, ctx) => {
-      submitErrorMessage.value = undefined
+  const onSubmit = wrapSubmit(
+    handleSubmit(
+      async (values, ctx) => {
+        submitErrorMessage.value = undefined
 
-      const response = await submitCode(values['code'])
-      if (response instanceof SuccessApiResponse) {
-        await moveOn(response.content.redirect_url)
-      } else if (response.errorCode === invalidCodeErrorCode) {
-        ctx.setFieldError('code', getErrorMessage(response))
-        codeField.value?.focusLast()
-      } else {
-        // A refusal that is no box's moves no focus, but the one the button lost while it was checked.
-        submitErrorMessage.value = getErrorMessage(response)
-        giveFocusBack()
+        const response = await submitCode(values['code'])
+        if (response instanceof SuccessApiResponse) {
+          await moveOn(response.content.redirect_url)
+        } else if (response.errorCode === invalidCodeErrorCode) {
+          ctx.setFieldError('code', getErrorMessage(response))
+          codeField.value?.focusLast()
+        } else {
+          // A refusal that is no box's moves no focus, but the one the button lost while it was checked.
+          submitErrorMessage.value = getErrorMessage(response)
+          giveFocusBack()
+        }
+      },
+      () => {
+        codeField.value?.focusFirstEmpty()
       }
-    },
-    () => {
-      codeField.value?.focusFirstEmpty()
-    }
+    )
   )
-
-  const onSubmit = (event: Event) => {
-    // Read before the button is disabled, which takes the focus from it.
-    readFocus()
-    return submit(event)
-  }
 
   return { codeField, submitButton, busy, submitErrorMessage, onSubmit }
 }

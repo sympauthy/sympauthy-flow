@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { SaSkeleton } from '@sympauthy/design'
-import { onMounted, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QRCode from 'qrcode'
 
@@ -19,18 +19,17 @@ const generateQrCode = async (uri: string) => {
     return
   }
   try {
-    qrDataUrl.value = await QRCode.toDataURL(uri)
+    const dataUrl = await QRCode.toDataURL(uri)
+    // A code generated for an earlier uri, which finished last, would show another key.
+    if (uri === props.uri) {
+      qrDataUrl.value = dataUrl
+    }
   } catch (e) {
     console.error('Failed to generate QR code', e)
   }
 }
 
-onMounted(() => generateQrCode(props.uri))
-
-watch(
-  () => props.uri,
-  (newUri) => generateQrCode(newUri)
-)
+watch(() => props.uri, generateQrCode, { immediate: true })
 </script>
 
 <template>

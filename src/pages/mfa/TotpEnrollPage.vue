@@ -43,8 +43,9 @@ const {
 // "Copy", which both layouts keep. The key and the code typed stay as they are.
 watch(touch, async () => {
   const activeElement = document.activeElement
+  // A ref is null once its element is removed, and undefined before it is ever drawn.
   const removesFocus = [openLink.value, qrCodeDisclosure.value].some(
-    (element) => element !== undefined && element.contains(activeElement)
+    (element) => element?.contains(activeElement) === true
   )
   if (removesFocus) {
     await nextTick()
