@@ -10,6 +10,7 @@ import { SignUpApi, signUpApiKey } from '@/client/api/SignUpApi'
 import { ClaimFormService, claimFormServiceKey } from '@/services/ClaimFormService'
 import { ClaimApi, claimApiKey } from '@/client/api/ClaimApi'
 import { TimeZoneApi, timeZoneApiKey } from '@/client/api/TimeZoneApi'
+import { LocaleApi, localeApiKey } from '@/client/api/LocaleApi'
 import { ClaimsValidationApi, claimsValidationApiKey } from '@/client/api/ClaimsValidationApi'
 import { ErrorApi, errorApiKey } from '@/client/api/ErrorApi'
 import { MfaApi, mfaApiKey } from '@/client/api/MfaApi'
@@ -38,6 +39,7 @@ app
   .provide(signUpApiKey, new SignUpApi(pinia))
   .provide(claimApiKey, new ClaimApi(pinia))
   .provide(timeZoneApiKey, new TimeZoneApi(pinia))
+  .provide(localeApiKey, new LocaleApi(pinia))
   .provide(claimsValidationApiKey, new ClaimsValidationApi(pinia))
   .provide(errorApiKey, new ErrorApi(pinia))
   .provide(mfaApiKey, new MfaApi(pinia))

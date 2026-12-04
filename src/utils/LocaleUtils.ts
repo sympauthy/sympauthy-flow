@@ -26,6 +26,23 @@ export function lookupLocale(tag: string, locales: ReadonlyArray<string>): strin
 
 /**
  * Return the first locale among [locales] that one of [tags] matches, trying them in order, or
+ * undefined when none matches.
+ */
+export function findLocale(
+  tags: ReadonlyArray<string>,
+  locales: ReadonlyArray<string>
+): string | undefined {
+  for (const tag of tags) {
+    const locale = lookupLocale(tag, locales)
+    if (locale !== undefined) {
+      return locale
+    }
+  }
+  return undefined
+}
+
+/**
+ * Return the first locale among [locales] that one of [tags] matches, trying them in order, or
  * [fallback] when none matches.
  */
 export function chooseLocale(
@@ -33,11 +50,15 @@ export function chooseLocale(
   locales: ReadonlyArray<string>,
   fallback: string
 ): string {
-  for (const tag of tags) {
-    const locale = lookupLocale(tag, locales)
-    if (locale !== undefined) {
-      return locale
-    }
+  return findLocale(tags, locales) ?? fallback
+}
+
+/** Return the languages the browser asks for, most preferred first. */
+export function getBrowserLanguages(): ReadonlyArray<string> {
+  if (navigator.languages && navigator.languages.length) {
+    return navigator.languages
   }
-  return fallback
+  // @ts-expect-error navigator.userLanguage and navigator.browserLanguage are non-standard
+  const language = navigator.language || navigator.userLanguage || navigator.browserLanguage
+  return language ? [language] : []
 }

@@ -1,4 +1,4 @@
-import { defaultLocale, string } from 'yup'
+import { defaultLocale, mixed, string } from 'yup'
 import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
 import {
   type PasswordRule,
@@ -32,6 +32,20 @@ export function checkedString(check: (value: string) => string | undefined) {
     name: 'checked',
     test: (value, context) => {
       const error = check(value ?? '')
+      return error === undefined || context.createError({ message: error })
+    }
+  })
+}
+
+/**
+ * Schema of a value of any type checked by [check], as `checkedString` checks a text: [check] is
+ * given every value, a missing one included, and its error is the field's only one.
+ */
+export function checkedValue(check: (value: unknown) => string | undefined) {
+  return mixed().test({
+    name: 'checked',
+    test: (value, context) => {
+      const error = check(value)
       return error === undefined || context.createError({ message: error })
     }
   })

@@ -1,5 +1,8 @@
 import type { JSONSchemaType } from 'ajv'
-import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
+import {
+  type ClaimConfiguration,
+  claimConfigurationProperties
+} from '@/client/model/ClaimConfiguration'
 
 /**
  * A claim to collect from the end-user on a flow step (e.g. sign-up).
@@ -11,39 +14,17 @@ import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
  */
 export type CollectableClaimResource = ClaimConfiguration & {
   /** The value the invitation locks the claim to; present only where `locked` is true. */
-  value?: string
+  value?: unknown
 }
 
-export const collectableClaimResourceSchema: JSONSchemaType<CollectableClaimResource> = {
+// AJV's types have no schema for a property of any type, as `value` is, so this one is cast.
+export const collectableClaimResourceSchema = {
   type: 'object',
   properties: {
-    id: {
-      type: 'string'
-    },
-    required: {
-      type: 'boolean'
-    },
-    name: {
-      type: 'string'
-    },
-    type: {
-      type: 'string',
-      enum: ['email', 'string', 'timezone', 'date', 'phone_number']
-    },
-    group: {
-      type: 'string',
-      enum: ['identity', 'address'],
-      nullable: true
-    },
-    locked: {
-      type: 'boolean',
-      nullable: true
-    },
-    value: {
-      type: 'string',
-      nullable: true
-    }
+    ...claimConfigurationProperties,
+    // Any value, of the JSON type the claim's type gives it.
+    value: {}
   },
   required: ['id', 'required', 'name', 'type'],
   additionalProperties: true
-}
+} as unknown as JSONSchemaType<CollectableClaimResource>

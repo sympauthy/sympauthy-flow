@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { ClaimInputFieldOptions } from '@/services/ClaimFormService'
 import { SaCombobox, SaField } from '@sympauthy/design'
-import { useField } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { injectRequired } from '@/utils/VueUtils'
@@ -18,12 +17,16 @@ import {
   toTimeZoneOption,
   toTimeZoneOptions
 } from '@/utils/TimeZoneUtils'
+import { usePickerField } from '@/utils/PickerUtils'
+import { OpenIdClaim } from '@/utils/OpenIdClaim'
 
 interface Props {
   options: ClaimInputFieldOptions
   errorMessage?: string
   /** A line under the field, for what its label does not say. */
   hint?: string
+  /** Marks the field "(optional)" after its label, for one the person may leave empty. */
+  optional?: boolean
   disabled?: boolean
   loading?: boolean
   /** Draws a value the person reads and cannot change, marked with a lock: the list does not open. */
@@ -31,6 +34,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  optional: false,
   disabled: false,
   loading: false,
   locked: false
@@ -39,15 +43,11 @@ const props = withDefaults(defineProps<Props>(), {
 const { t } = useI18n()
 const timeZoneApi = injectRequired(timeZoneApiKey)
 
-// we don't provide any rules here because we are using form-level validation
-// https://vee-validate.logaretm.com/v4/guide/validation#form-level-validation
-const {
-  value,
-  errorMessage: validationErrorMessage,
-  handleChange
-} = useField<string | undefined>(() => props.options.claim.id)
-
-const error = computed(() => props.errorMessage ?? validationErrorMessage.value)
+const { value, error, hint, pick, startOnDetected, onFocusOut } = usePickerField(
+  props,
+  OpenIdClaim.ZONEINFO,
+  () => t('components.tz_claim_input_field.detected')
+)
 
 // A locked time zone never opens its list, so it has no list to load. Any other is loading from its
 // first draw, so that the combobox is not drawn before it.
@@ -87,14 +87,22 @@ const deviceTimeZone = getDeviceTimeZone()
 const suggestedTimeZone = computed(() => findTimeZoneOption(listedOptions.value, deviceTimeZone))
 
 onMounted(async () => {
-  if (!props.locked) {
-    await loadTimeZones()
+  if (props.locked) {
+    return
   }
+  await loadTimeZones()
+  startOnDetected(suggestedTimeZone.value)
 })
 </script>
 
 <template>
-  <sa-field :error="error" :for="options.claim.id" :hint="hint" :label="options.claim.name">
+  <sa-field
+    :error="error"
+    :for="options.claim.id"
+    :hint="hint"
+    :label="options.claim.name"
+    :optional="optional"
+  >
     <sa-combobox
       v-if="!loading && !isLoadingTimeZones"
       :id="options.claim.id"
@@ -107,7 +115,8 @@ onMounted(async () => {
       :search-placeholder="t('components.tz_claim_input_field.search')"
       :suggested-label="t('components.tz_claim_input_field.suggested')"
       :suggested-value="suggestedTimeZone"
-      @update:model-value="handleChange"
+      @focusout="onFocusOut"
+      @update:model-value="pick"
     />
     <common-field-skeleton v-else />
   </sa-field>

@@ -53,4 +53,17 @@ describe('signUpFlowResourceSchema', () => {
       })
     ).toBe(true)
   })
+
+  it('accepts an identifier claim in any group, of any type', () => {
+    expect(
+      validate({
+        password: {
+          identifier_claims: [
+            { id: 'email', required: true, name: 'Email', type: 'email', group: 'contact' },
+            { id: 'badge', required: true, name: 'Badge', type: 'number', group: 'employment' }
+          ]
+        }
+      })
+    ).toBe(true)
+  })
 })

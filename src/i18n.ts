@@ -2,7 +2,7 @@ import type { NamedValue } from 'vue-i18n'
 import { createI18n } from 'vue-i18n'
 import messages from '@intlify/unplugin-vue-i18n/messages'
 import { SA_MESSAGES_EN } from '@sympauthy/design'
-import { chooseLocale } from '@/utils/LocaleUtils'
+import { chooseLocale, getBrowserLanguages } from '@/utils/LocaleUtils'
 
 /** The language the pages draw in where none of the person's is translated. */
 const FALLBACK_LOCALE = 'en'
@@ -10,20 +10,10 @@ const FALLBACK_LOCALE = 'en'
 /** The languages the pages are translated in, before the instance drawing them exists. */
 const LOCALES = Object.keys(messages ?? {})
 
-/** Return the languages the browser asks for, most preferred first. */
-function getNavigatorLanguages(): ReadonlyArray<string> {
-  if (navigator.languages && navigator.languages.length) {
-    return navigator.languages
-  }
-  // @ts-expect-error navigator.userLanguage and navigator.browserLanguage are non-standard
-  const language = navigator.language || navigator.userLanguage || navigator.browserLanguage
-  return language ? [language] : []
-}
-
 export const i18n = createI18n({
   // The plugin builds vue-i18n without its legacy API, which a legacy instance would need.
   legacy: false,
-  locale: chooseLocale(getNavigatorLanguages(), LOCALES, FALLBACK_LOCALE),
+  locale: chooseLocale(getBrowserLanguages(), LOCALES, FALLBACK_LOCALE),
   fallbackLocale: FALLBACK_LOCALE,
   messages: messages,
 
@@ -44,7 +34,7 @@ export function getLocale(): string {
 export function applyUiLocales(uiLocales: ReadonlyArray<string>) {
   // Read from the instance rather than from LOCALES, so that a locale added to it later counts too.
   i18n.global.locale.value = chooseLocale(
-    [...uiLocales, ...getNavigatorLanguages()],
+    [...uiLocales, ...getBrowserLanguages()],
     i18n.global.availableLocales,
     FALLBACK_LOCALE
   )

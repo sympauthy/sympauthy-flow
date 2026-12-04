@@ -1,5 +1,6 @@
 import type { SaListboxOption } from '@sympauthy/design'
 import type { TimeZoneResource } from '@/client/model/TimeZoneResource'
+import { insertSorted } from '@/utils/ArrayUtils'
 
 /**
  * The areas the IANA database files the time zone of a place under, as "Europe" in "Europe/Paris",
@@ -81,10 +82,7 @@ export function insertTimeZoneOption(
   option: SaListboxOption,
   collator: Intl.Collator
 ): Array<SaListboxOption> {
-  const index = options.findIndex((it) => compareTimeZoneOptions(option, it, collator) < 0)
-  return index < 0
-    ? [...options, option]
-    : [...options.slice(0, index), option, ...options.slice(index)]
+  return insertSorted(options, option, (a, b) => compareTimeZoneOptions(a, b, collator))
 }
 
 /**

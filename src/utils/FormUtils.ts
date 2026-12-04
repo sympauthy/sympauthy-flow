@@ -1,5 +1,6 @@
 import {
   computed,
+  inject,
   type InjectionKey,
   nextTick,
   onBeforeUnmount,
@@ -10,6 +11,12 @@ import {
   watch
 } from 'vue'
 import type { SaErrorSummaryError } from '@sympauthy/design'
+import {
+  type ErrorApiResponse,
+  getErrorMessage,
+  getErrorMessageForProperties
+} from '@/client/ErrorApiResponse'
+import { getOwn } from '@/utils/ObjectUtils'
 
 /** A form checking its fields as the person leaves them, rather than as they type. */
 export interface CheckedOnLeave {
@@ -26,6 +33,34 @@ export interface CheckedOnLeave {
  * provides it, and `CommonInputField` reads it.
  */
 export const checkedOnLeaveKey: InjectionKey<CheckedOnLeave> = Symbol('checkedOnLeave')
+
+/** vee-validate's `handleBlur` of a field, which checks it when [shouldValidate] is true. */
+type HandleBlur = (event?: Event, shouldValidate?: boolean) => void
+
+/**
+ * How a field is checked, read by the field from the form it is in: as it changes, or, on a form
+ * checking its fields as the person leaves them, as it is left.
+ */
+export function useFieldChecks() {
+  const checkedOnLeave = inject(checkedOnLeaveKey, undefined)
+  return {
+    /**
+     * The form the field is in, when it checks its fields as the person leaves them, where it checks
+     * a field as it changes only while it shows an error, as `useFormErrors` does.
+     */
+    checkedOnLeave,
+    /** Whether the field is checked each time its value changes: `useField`'s `validateOnValueUpdate`. */
+    checkedOnChange: checkedOnLeave === undefined,
+    /** Mark the field left once the focus has left it, checking it on a form that checks it then. */
+    left(event: Event, handleBlur: HandleBlur) {
+      if (checkedOnLeave) {
+        checkedOnLeave.afterPress(() => handleBlur(event, true))
+      } else {
+        handleBlur(event)
+      }
+    }
+  }
+}
 
 /** A form of more fields than this leads with an error summary once it fails. */
 const MAX_FIELDS_WITHOUT_SUMMARY = 3
@@ -95,7 +130,7 @@ export function useFormErrors(form: ValidatedForm, fields: Ref<Array<string>>) {
   /** The error each field shows, in the order of the fields, as the summary lists them. */
   const shownErrors = computed<Array<SaErrorSummaryError>>(() =>
     fields.value.flatMap((field) => {
-      const message = serverErrors.value[field] ?? form.errors.value[field]
+      const message = getOwn(serverErrors.value, field) ?? getOwn(form.errors.value, field)
       return message ? [{ for: field, message }] : []
     })
   )
@@ -173,5 +208,23 @@ export function useFormErrors(form: ValidatedForm, fields: Ref<Array<string>>) {
     void focusFailure()
   }
 
-  return { serverErrors, shownErrors, summary, summaryErrors, onFieldsFailed }
+  /**
+   * Call once the server refused the form: an error it answers under a field stands there, as
+   * `onFieldsFailed` draws it, and any other is the alert's. Return what the alert says, or
+   * undefined for none: the server's general description only restates the fields' errors when a
+   * field shows one, and is said where none does.
+   */
+  function onRefused(response: ErrorApiResponse): string | undefined {
+    const propertyErrors = Object.entries(getErrorMessageForProperties(response) ?? {})
+    const fieldErrors = propertyErrors.filter(([field]) => fields.value.includes(field))
+    const otherErrors = propertyErrors.filter(([field]) => !fields.value.includes(field))
+    if (fieldErrors.length === 0) {
+      serverErrors.value = {}
+      return getErrorMessage(response)
+    }
+    onFieldsFailed(Object.fromEntries(fieldErrors))
+    return otherErrors.map(([, message]) => message).join(' ') || undefined
+  }
+
+  return { serverErrors, shownErrors, summary, summaryErrors, onFieldsFailed, onRefused }
 }

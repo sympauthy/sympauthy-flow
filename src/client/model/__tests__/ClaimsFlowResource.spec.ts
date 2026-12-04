@@ -22,4 +22,31 @@ describe('claimsFlowResourceSchema', () => {
   it('refuses a `locked` that is not a boolean', () => {
     expect(validate({ claims: [{ ...givenName, locked: 'true' }] })).toBe(false)
   })
+
+  it('accepts any group and type, a hint, a group name, and a value of any JSON type', () => {
+    expect(
+      validate({
+        claims: [
+          { ...givenName, hint: 'As on your passport.' },
+          { ...givenName, id: 'locale', type: 'locale', group: 'locale' },
+          {
+            ...givenName,
+            id: 'employee_number',
+            type: 'number',
+            group: 'employment',
+            group_name: 'Employment',
+            value: 42
+          },
+          {
+            ...givenName,
+            id: 'newsletter',
+            type: 'boolean',
+            group: undefined,
+            value: undefined,
+            suggested_value: true
+          }
+        ]
+      })
+    ).toBe(true)
+  })
 })

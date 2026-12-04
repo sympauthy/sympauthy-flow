@@ -15,7 +15,7 @@ export class TimeZoneApi extends AbstractApi {
   ): Promise<SuccessApiResponse<Array<TimeZoneResource>> | ErrorApiResponse> {
     return this.get({
       authenticated: true,
-      path: `/api/v1/flow/claims/${claim}/timezones`,
+      path: `/api/v1/flow/claims/${encodeURIComponent(claim)}/timezones`,
       schema: {
         type: 'array',
         items: {
