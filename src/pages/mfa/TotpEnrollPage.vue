@@ -2,13 +2,13 @@
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import CommonNumberedStep from '@/components/CommonNumberedStep.vue'
-import { injectRequired } from '@/utils/VueUtils'
+import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
-import type { TotpEnrollFlowResource } from '@/client/model/TotpEnrollFlowResource'
 import { SaAlert, SaButton, SaDisclosure } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
 import TotpKey from '@/components/mfa/TotpKey.vue'
@@ -17,11 +17,13 @@ import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
 import { TOTP_CODE_LENGTH, usePrimaryInputTouch, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
+const router = useRouter()
 const totpApi = injectRequired(totpApiKey)
 
 const isLoading = ref(true)
 const fetchErrorMessage = ref<string | undefined>(undefined)
-const enrollData = ref<TotpEnrollFlowResource | undefined>(undefined)
+// Set once the enrollment is loaded, which a redirect never is.
+const enrollData = ref<{ uri: string; secret: string; cancel_url?: string }>()
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
 const totpKey = ref<InstanceType<typeof TotpKey>>()
@@ -59,10 +61,18 @@ onMounted(async () => {
     card.value?.focusTitle()
   }
 
-  // Loaded once: each load generates a new key, which would make one already added useless.
+  // Loaded once: the server keeps a session's key across loads, so another load buys nothing.
   const response = await totpApi.fetchEnrollmentData()
   if (response instanceof SuccessApiResponse) {
-    enrollData.value = response.content
+    const { redirect_url, uri, secret, cancel_url } = response.content
+    if (redirect_url !== undefined) {
+      // The session stands on another step: the page draws nothing of the enrollment, and stays
+      // loading until the person is there.
+      await redirectOrPush(router, redirect_url)
+      return
+    }
+    // The schema has the secret present wherever the redirect is absent.
+    enrollData.value = { uri: uri!, secret: secret!, cancel_url }
   } else {
     fetchErrorMessage.value = getErrorMessage(response)
   }

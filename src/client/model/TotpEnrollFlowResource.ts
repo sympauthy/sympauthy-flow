@@ -1,18 +1,33 @@
 import type { JSONSchemaType } from 'ajv'
 import { type FlowStepResource, flowStepResourceProperties } from '@/client/model/FlowStepResource'
 
+/**
+ * The TOTP enrollment: the secret to add to an authenticator, or the `redirect_url` of the step the
+ * session stands on when it is not this one, beside which the secret is absent.
+ */
 export type TotpEnrollFlowResource = FlowStepResource & {
-  uri: string
-  secret: string
+  redirect_url?: string
+  uri?: string
+  secret?: string
 }
 
 export const totpEnrollFlowResourceSchema: JSONSchemaType<TotpEnrollFlowResource> = {
   type: 'object',
   properties: {
-    uri: { type: 'string' },
-    secret: { type: 'string' },
-    ...flowStepResourceProperties
+    ...flowStepResourceProperties,
+    redirect_url: {
+      type: 'string',
+      nullable: true
+    },
+    uri: {
+      type: 'string',
+      nullable: true
+    },
+    secret: {
+      type: 'string',
+      nullable: true
+    }
   },
-  required: ['uri', 'secret'],
+  anyOf: [{ required: ['redirect_url'] }, { required: ['uri', 'secret'] }],
   additionalProperties: true
 }
