@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { SaAlert, SaCard, SaLoadingState } from '@sympauthy/design'
 import { ref } from 'vue'
+import { isFocusLost } from '@/utils/FocusUtils'
 
 interface Props {
   size?: 'default' | 'large'
@@ -23,7 +24,15 @@ function focusTitle() {
   title.value?.focus()
 }
 
-defineExpose({ focusTitle })
+/**
+ * Return whether the focus is still where the page put it as it opened: on the card's title, or on
+ * no element at all.
+ */
+function isFocusOnTitleOrLost(): boolean {
+  return isFocusLost(title.value)
+}
+
+defineExpose({ focusTitle, isFocusOnTitleOrLost })
 </script>
 
 <template>

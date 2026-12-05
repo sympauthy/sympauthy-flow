@@ -10,7 +10,6 @@ import { type FlowStepResource, flowStepResourceProperties } from '@/client/mode
 export type ResetPasswordChoiceFlowResource = FlowStepResource & {
   /** Login the end-user asked to reset the password of, to offer to a password manager. */
   login?: string
-  redirect_url?: string
 }
 
 export const resetPasswordChoiceFlowResourceSchema: JSONSchemaType<ResetPasswordChoiceFlowResource> =
@@ -21,11 +20,7 @@ export const resetPasswordChoiceFlowResourceSchema: JSONSchemaType<ResetPassword
         type: 'string',
         nullable: true
       },
-      ...flowStepResourceProperties,
-      redirect_url: {
-        type: 'string',
-        nullable: true
-      }
+      ...flowStepResourceProperties
     },
     anyOf: [
       {

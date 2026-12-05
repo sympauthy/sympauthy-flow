@@ -1,10 +1,9 @@
 import type { JSONSchemaType } from 'ajv'
+import { type FlowStepResource, flowStepResourceProperties } from '@/client/model/FlowStepResource'
 
-export type ConfirmFlowResource = {
+export type ConfirmFlowResource = FlowStepResource & {
   action?: string
   requires_reauthentication?: boolean
-  cancel_url?: string
-  redirect_url?: string
 }
 
 export const confirmFlowResourceSchema: JSONSchemaType<ConfirmFlowResource> = {
@@ -18,14 +17,7 @@ export const confirmFlowResourceSchema: JSONSchemaType<ConfirmFlowResource> = {
       type: 'boolean',
       nullable: true
     },
-    cancel_url: {
-      type: 'string',
-      nullable: true
-    },
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    }
+    ...flowStepResourceProperties
   },
   anyOf: [{ required: ['redirect_url'] }, { required: ['action'] }],
   additionalProperties: true

@@ -2,25 +2,24 @@
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import CommonInput from '@/components/CommonInputField.vue'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { object } from 'yup'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, useSubmission } from '@/utils/VueUtils'
 import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { notBlankString } from '@/utils/ValidationUtils'
+import { useStepLoad } from '@/utils/StepUtils'
 
 const { t } = useI18n()
 const router = useRouter()
 const resetPasswordApi = injectRequired(resetPasswordApiKey)
 
 const login = ref<string>()
-const cancelUrl = ref<string>()
-const fetchErrorMessage = ref<string>()
 const submitErrorMessage = ref<string>()
 
 const validationSchema = object({
@@ -44,26 +43,23 @@ const onSubmit = handleSubmit(async (values) => {
   }
 })
 
-onMounted(async () => {
-  const response = await resetPasswordApi.fetchChoice()
-  if (response instanceof SuccessApiResponse) {
-    // The step does not apply, before the code was accepted or once a password was chosen.
-    if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
-      return
-    }
-    login.value = response.content.login
-    cancelUrl.value = response.content.cancel_url
-  } else {
-    fetchErrorMessage.value = getErrorMessage(response)
+// The step answers a redirect before the code was accepted, or once a password was chosen.
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl
+} = useStepLoad(
+  () => resetPasswordApi.fetchChoice(),
+  (step) => {
+    login.value = step.login
   }
-})
+)
 </script>
 
 <template>
   <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
-      <title-content-card :loading="login === undefined" :error="fetchErrorMessage">
+      <title-content-card :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
           {{ t('pages.reset_password.choose.title') }}
         </template>

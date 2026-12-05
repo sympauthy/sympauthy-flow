@@ -2,28 +2,41 @@
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import CommonNumberedStep from '@/components/CommonNumberedStep.vue'
-import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
+import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { SuccessApiResponse } from '@/client/SuccessApiResponse'
-import { getErrorMessage } from '@/client/ErrorApiResponse'
+import { getErrorMessage, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { SaAlert, SaButton, SaDisclosure } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
 import TotpKey from '@/components/mfa/TotpKey.vue'
 import TotpQrCode from '@/components/mfa/TotpQrCode.vue'
 import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
+import { useStepLoad } from '@/utils/StepUtils'
 import { TOTP_CODE_LENGTH, usePrimaryInputTouch, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
-const router = useRouter()
 const totpApi = injectRequired(totpApiKey)
 
-const isLoading = ref(true)
-const fetchErrorMessage = ref<string | undefined>(undefined)
 // Set once the enrollment is loaded, which a redirect never is.
-const enrollData = ref<{ uri: string; secret: string; cancel_url?: string }>()
+const enrollData = ref<{ uri: string; secret: string }>()
+
+// Loaded once: the server keeps a session's key across loads, so another load buys nothing.
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl
+} = useStepLoad(
+  () => totpApi.fetchEnrollmentData(),
+  ({ uri, secret }) => {
+    // The schema lets either through as null.
+    if (typeof uri === 'string' && typeof secret === 'string') {
+      enrollData.value = { uri, secret }
+    } else {
+      fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
+    }
+  }
+)
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
 const totpKey = ref<InstanceType<typeof TotpKey>>()
@@ -55,33 +68,16 @@ watch(touch, async () => {
   }
 })
 
-onMounted(async () => {
+onMounted(() => {
   // No box takes the focus: on a phone it would open the keyboard over step 1, which comes first.
   if (isReachedFromAnotherPage()) {
     card.value?.focusTitle()
   }
-
-  // Loaded once: the server keeps a session's key across loads, so another load buys nothing.
-  const response = await totpApi.fetchEnrollmentData()
-  if (response instanceof SuccessApiResponse) {
-    const { redirect_url, uri, secret, cancel_url } = response.content
-    if (redirect_url !== undefined) {
-      // The session stands on another step: the page draws nothing of the enrollment, and stays
-      // loading until the person is there.
-      await redirectOrPush(router, redirect_url)
-      return
-    }
-    // The schema has the secret present wherever the redirect is absent.
-    enrollData.value = { uri: uri!, secret: secret!, cancel_url }
-  } else {
-    fetchErrorMessage.value = getErrorMessage(response)
-  }
-  isLoading.value = false
 })
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="enrollData?.cancel_url">
+  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card ref="card" size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

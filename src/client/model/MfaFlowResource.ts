@@ -7,7 +7,6 @@ export type MfaMethodResource = {
 }
 
 export type MfaFlowResource = FlowStepResource & {
-  redirect_url?: string
   methods?: MfaMethodResource[]
   skip_redirect_url?: string
 }
@@ -26,10 +25,6 @@ export const mfaFlowResourceSchema: JSONSchemaType<MfaFlowResource> = {
   type: 'object',
   properties: {
     ...flowStepResourceProperties,
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    },
     methods: {
       type: 'array',
       items: { ...mfaMethodResourceSchema },

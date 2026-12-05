@@ -17,7 +17,6 @@ export type ResetPasswordValidationFlowResource = FlowStepResource & {
    * Number of digits of the code, as the deployment configures it: the same whatever login was typed.
    */
   code_length?: number
-  redirect_url?: string
 }
 
 export const resetPasswordValidationFlowResourceSchema: JSONSchemaType<ResetPasswordValidationFlowResource> =
@@ -37,11 +36,7 @@ export const resetPasswordValidationFlowResourceSchema: JSONSchemaType<ResetPass
         minimum: 1,
         nullable: true
       },
-      ...flowStepResourceProperties,
-      redirect_url: {
-        type: 'string',
-        nullable: true
-      }
+      ...flowStepResourceProperties
     },
     anyOf: [
       {

@@ -5,7 +5,6 @@ import { claimValueResourceSchema } from '@/client/model/ClaimValueResource'
 
 export type ClaimsFlowResource = FlowStepResource & {
   claims?: Array<ClaimValueResource>
-  redirect_url?: string
 }
 
 export const claimsFlowResourceSchema: JSONSchemaType<ClaimsFlowResource> = {
@@ -18,11 +17,7 @@ export const claimsFlowResourceSchema: JSONSchemaType<ClaimsFlowResource> = {
         ...claimValueResourceSchema
       }
     },
-    ...flowStepResourceProperties,
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    }
+    ...flowStepResourceProperties
   },
   oneOf: [{ required: ['claims'] }, { required: ['redirect_url'] }],
   additionalProperties: true

@@ -6,7 +6,6 @@ import { type FlowStepResource, flowStepResourceProperties } from '@/client/mode
  * session stands on when it is not this one, beside which the secret is absent.
  */
 export type TotpEnrollFlowResource = FlowStepResource & {
-  redirect_url?: string
   uri?: string
   secret?: string
 }
@@ -15,10 +14,6 @@ export const totpEnrollFlowResourceSchema: JSONSchemaType<TotpEnrollFlowResource
   type: 'object',
   properties: {
     ...flowStepResourceProperties,
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    },
     uri: {
       type: 'string',
       nullable: true

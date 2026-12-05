@@ -2,14 +2,14 @@
 import SignInCard from '@/components/signin/SignInCard.vue'
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { injectRequired, isClickInPlace, linkAttributes, redirectOrPush } from '@/utils/VueUtils'
 import { signInApiKey } from '@/client/api/SignInApi'
 import type { SignInFlowResource } from '@/client/model/SignInFlowResource'
-import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getStateQueryParam, makeApiErrorRoute } from '@/router'
+import { useStepLoad } from '@/utils/StepUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -32,19 +32,16 @@ async function onSignUpClick(event: MouseEvent) {
   await redirectOrPush(router, signIn.value.sign_up_redirect_url)
 }
 
-onMounted(async () => {
-  const response = await signInApi.fetchSignIn()
-  if (response instanceof SuccessApiResponse) {
-    // The sign-in step does not apply: the server tells us where to go instead.
-    if (response.content.redirect_url) {
-      await redirectOrPush(router, response.content.redirect_url)
-      return
-    }
-    signIn.value = response.content
-  } else {
+// The sign-in step does not apply where it answers a redirect, as for a person already signed in.
+useStepLoad(
+  () => signInApi.fetchSignIn(),
+  (step) => {
+    signIn.value = step
+  },
+  async (response) => {
     await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
   }
-})
+)
 </script>
 
 <template>

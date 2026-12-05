@@ -23,8 +23,6 @@ export interface SignUpFlowResource extends FlowStepResource {
   password?: PasswordResource
   /** Link to the sign-in step; present iff sign-in is allowed (absent during an invitation flow). */
   sign_in_redirect_url?: string
-  /** Set when sign-up does not apply; the end-user should be redirected there. */
-  redirect_url?: string
 }
 
 export const signUpFlowResourceSchema: JSONSchemaType<SignUpFlowResource> = {
@@ -38,11 +36,7 @@ export const signUpFlowResourceSchema: JSONSchemaType<SignUpFlowResource> = {
       type: 'string',
       nullable: true
     },
-    ...flowStepResourceProperties,
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    }
+    ...flowStepResourceProperties
   },
   additionalProperties: true
 }
