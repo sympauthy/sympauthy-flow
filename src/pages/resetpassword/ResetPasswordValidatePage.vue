@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { object, string } from 'yup'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 import { isFocusLost } from '@/utils/FocusUtils'
 import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
@@ -21,6 +21,7 @@ import { useCountdownTo } from '@/utils/CountdownUtils'
 import { or } from '@/utils/StringUtils'
 import { defaultValidationCodeLength } from '@/client/model/ValidationCodeResource'
 import { i18n } from '@/i18n'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -33,6 +34,7 @@ const isResending = ref(false)
 const login = ref<string>()
 const identifierClaims = ref<Array<CollectableClaimResource>>()
 const cancelUrl = ref<string>()
+const backUrl = ref<string>()
 const resendDate = ref<string>()
 // The boxes the page draws, as many as the deployment's codes have digits.
 const codeLength = ref(defaultValidationCodeLength)
@@ -65,6 +67,16 @@ const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+const back = useBack({
+  backUrl,
+  busy: () =>
+    (!isLoaded.value && fetchErrorMessage.value === undefined) || busy.value || isResending.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined,
+  // The identifier page is filled with the identifier this page names, however the person goes back.
+  onGoBack: () => {
+    resetPassword.login = login.value
+  }
+})
 defineField('code', {
   validateOnBlur: false,
   validateOnChange: false,
@@ -114,7 +126,13 @@ const onResend = async () => {
   }
 }
 
+// A back where the step offers one, so that the reset waits for an identifier again. Without one,
+// the server is not told, and the reset still waits for its code.
 const onUseDifferentLogin = async () => {
+  if (back.offered) {
+    back.press()
+    return
+  }
   resetPassword.login = login.value
   await router.push({ name: 'ResetPassword', query: { state: getStateQueryParam(route) } })
 }
@@ -146,9 +164,10 @@ onMounted(async () => {
       fetchErrorMessage.value = getErrorMessage(response)
       return
     }
-    // The step does not apply, before a code was asked for or once it was accepted.
+    // The step does not apply, before a code was asked for or once it was accepted: the page takes
+    // no place in the browser's history.
     if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
+      await redirectOrReplace(router, response.content.redirect_url)
       return
     }
   }
@@ -157,6 +176,7 @@ onMounted(async () => {
     resendDate.value = validation.content.resend_date
     codeLength.value = validation.content.code_length ?? defaultValidationCodeLength
     cancelUrl.value = validation.content.cancel_url
+    backUrl.value = validation.content.back_url
     identifierClaims.value = configuration.content.identifier_claims
   }
 })
@@ -168,7 +188,7 @@ onUnmounted(() => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
       <title-content-card :loading="!isLoaded" :error="fetchErrorMessage">
         <template v-slot:title>
@@ -236,7 +256,13 @@ onUnmounted(() => {
               </sa-button>
             </div>
 
-            <sa-button :disabled="busy" type="button" variant="text" @click="onUseDifferentLogin">
+            <!-- A back where the step offers one: unavailable whenever Back is. -->
+            <sa-button
+              :disabled="back.offered ? back.disabled : busy"
+              type="button"
+              variant="text"
+              @click="onUseDifferentLogin"
+            >
               {{ t('pages.reset_password.validate.different_login', [loginLabel]) }}
             </sa-button>
           </div>

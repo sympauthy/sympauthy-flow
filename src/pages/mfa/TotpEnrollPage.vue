@@ -25,7 +25,8 @@ const enrollData = ref<{ uri: string; secret: string }>()
 const {
   isLoading,
   errorMessage: fetchErrorMessage,
-  cancelUrl
+  cancelUrl,
+  back
 } = useStepLoad(
   () => totpApi.fetchEnrollmentData(),
   ({ uri, secret }) => {
@@ -35,7 +36,8 @@ const {
     } else {
       fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
     }
-  }
+  },
+  { busy: () => busy.value }
 )
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
@@ -77,7 +79,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card ref="card" size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

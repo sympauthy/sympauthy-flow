@@ -47,17 +47,19 @@ const onSubmit = handleSubmit(async (values) => {
 const {
   isLoading,
   errorMessage: fetchErrorMessage,
-  cancelUrl
+  cancelUrl,
+  back
 } = useStepLoad(
   () => resetPasswordApi.fetchChoice(),
   (step) => {
     login.value = step.login
-  }
+  },
+  { busy }
 )
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
       <title-content-card :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

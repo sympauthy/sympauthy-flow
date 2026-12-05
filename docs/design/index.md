@@ -9,6 +9,8 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Claim collection](claim-collection.md)** — the page a person completes their profile on: the
   groups and the order its fields are drawn in, the rows they share, what a failed submission says,
   and the time zone and language pickers.
+- **[Going back](going-back.md)** — Back, drawn where a page's step offers a way back, what it
+  locks while a back is on its way, and what the browser's Back and Forward do within a page load.
 - **[Design FAQ](design-faq.md)** — the choices made in designing the flow, the options that lost,
   and why, linked from the document holding each decision.
 

@@ -27,6 +27,7 @@ import { isString, isStringNotBlankNorEmpty, isStringNotEmpty } from '@/utils/St
 import type { ErrorApiResponse } from '@/client/ErrorApiResponse'
 import type { SessionContextService } from '@/services/SessionContextService'
 import { followArrivals } from '@/utils/FocusUtils'
+import { followLeftPages, gateHistory } from '@/utils/HistoryUtils'
 
 /**
  * Return the state the route carries, or undefined when it carries none: an empty or blank state
@@ -158,7 +159,8 @@ export function makeRouter(
   history: RouterHistory = createWebHistory(import.meta.env.BASE_URL)
 ): Router {
   const router = createRouter({
-    history,
+    // The browser's Back and Forward go through the page on screen before the router shows another.
+    history: gateHistory(history),
     routes: [
       {
         path: '/',
@@ -333,6 +335,7 @@ export function makeRouter(
   })
 
   followArrivals(router)
+  followLeftPages(router)
 
   return router
 }

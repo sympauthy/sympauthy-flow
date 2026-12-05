@@ -2,13 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { ErrorApiResponse } from '@/client/ErrorApiResponse'
 import type { FlowStepResource } from '@/client/model/FlowStepResource'
+import { toValue } from 'vue'
 import { useStepLoad } from '@/utils/StepUtils'
+import { type BackOptions, useBack } from '@/utils/BackUtils'
 
-const push = vi.fn()
+const replace = vi.fn()
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
-  useRouter: () => ({ push })
+  useRouter: () => ({ replace })
+}))
+
+// The page's way back, built from what the step load holds.
+vi.mock('@/utils/BackUtils', () => ({
+  useBack: vi.fn(() => ({}))
 }))
 
 // The page's hooks, run by a test as the page opens and is left.
@@ -29,18 +36,23 @@ describe('useStepLoad', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    push.mockReset()
+    replace.mockReset()
+    vi.mocked(useBack).mockClear()
   })
 
-  function setUp(answer: SuccessApiResponse<Step> | ErrorApiResponse, withOnError = false) {
+  function setUp(
+    answer: SuccessApiResponse<Step> | ErrorApiResponse,
+    withOnError = false,
+    busy = false
+  ) {
     const onLoaded = vi.fn()
     const onError = vi.fn()
-    const load = useStepLoad(
-      () => Promise.resolve(answer),
-      onLoaded,
-      withOnError ? onError : undefined
-    )
-    return { ...load, onLoaded, onError }
+    const load = useStepLoad(() => Promise.resolve(answer), onLoaded, {
+      onError: withOnError ? onError : undefined,
+      busy: () => busy
+    })
+    const backOptions = vi.mocked(useBack).mock.calls[0]![0] as BackOptions
+    return { ...load, onLoaded, onError, backOptions }
   }
 
   it('hands the step to the page, and stops loading', async () => {
@@ -53,15 +65,15 @@ describe('useStepLoad', () => {
     expect(load.onLoaded).toHaveBeenCalledExactlyOnceWith(step)
     expect(load.isLoading.value).toBe(false)
     expect(load.cancelUrl.value).toBe('https://auth.example.com/api/v1/flow/cancel')
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
-  it('sends the person to the step the session stands on, and stays loading', async () => {
+  it('sends the person to the step the session stands on in its place, and stays loading', async () => {
     const load = setUp(new SuccessApiResponse({ redirect_url: 'https://auth.example.com/claims' }))
 
     await mounted()
 
-    expect(push).toHaveBeenCalledOnce()
+    expect(replace).toHaveBeenCalledExactlyOnceWith({ path: '/claims', force: true })
     expect(load.onLoaded).not.toHaveBeenCalled()
     expect(load.isLoading.value).toBe(true)
   })
@@ -92,7 +104,39 @@ describe('useStepLoad', () => {
     unmounted()
     await loading
 
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
     expect(load.onLoaded).not.toHaveBeenCalled()
+  })
+
+  it('gives the page the way back its step answers', async () => {
+    const load = setUp(
+      new SuccessApiResponse({ back_url: 'https://auth.example.com/api/v1/flow/back?page=claims' })
+    )
+
+    await mounted()
+
+    expect(toValue(load.backOptions.backUrl)).toBe(
+      'https://auth.example.com/api/v1/flow/back?page=claims'
+    )
+  })
+
+  it("counts the step load and the page's own requests as busy, for Back", async () => {
+    const loading = setUp(new SuccessApiResponse({}))
+    expect(toValue(loading.backOptions.busy)).toBe(true)
+    await mounted()
+    expect(toValue(loading.backOptions.busy)).toBe(false)
+
+    vi.mocked(useBack).mockClear()
+    const submitting = setUp(new SuccessApiResponse({}), false, true)
+    await mounted()
+    expect(toValue(submitting.backOptions.busy)).toBe(true)
+  })
+
+  it('tells Back of a step that could not be loaded', async () => {
+    const load = setUp(new ErrorApiResponse('flow.expired', 'details', 'The session expired.'))
+
+    await mounted()
+
+    expect(toValue(load.backOptions.loadFailed)).toBe(true)
   })
 })

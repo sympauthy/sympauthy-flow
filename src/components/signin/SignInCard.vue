@@ -2,7 +2,13 @@
 import { SaAlert, SaButton, SaLink } from '@sympauthy/design'
 import { useI18n } from 'vue-i18n'
 import { signInApiKey } from '@/client/api/SignInApi'
-import { injectRequired, isClickInPlace, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import {
+  injectRequired,
+  isClickInPlace,
+  onRestoredFromCache,
+  redirectOrPush,
+  useSubmission
+} from '@/utils/VueUtils'
 import { object, string } from 'yup'
 import { useForm } from 'vee-validate'
 import { computed, ref, watch } from 'vue'
@@ -27,8 +33,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  // Whether a sign-in is on its way or has moved the person on, for the controls the page draws
-  // outside the card.
+  // Whether a sign-in is on its way or has moved the person on, a provider's included, for the
+  // controls the page draws outside the card.
   busy: [busy: boolean]
 }>()
 
@@ -56,7 +62,14 @@ const validationSchema = object({
 const { handleSubmit, isSubmitting, values } = useForm({
   validationSchema: validationSchema
 })
-const { busy, moveOn } = useSubmission(router, isSubmitting)
+const { busy: isSigningIn, moveOn } = useSubmission(router, isSubmitting)
+// Set once a provider is pressed: the browser loads the provider's page, which no other request of
+// the page may race.
+const isLeavingForProvider = ref(false)
+onRestoredFromCache(() => {
+  isLeavingForProvider.value = false
+})
+const busy = computed(() => isSigningIn.value || isLeavingForProvider.value)
 watch(busy, (value) => emit('busy', value))
 
 const onSubmit = handleSubmit(async (values: any) => {
@@ -105,6 +118,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         :key="provider.id"
         :disabled="busy"
         :provider="provider"
+        @leaving="isLeavingForProvider = true"
       />
 
       <div
@@ -139,7 +153,12 @@ async function onForgottenPasswordClick(event: MouseEvent) {
           type="password"
         />
 
-        <sa-button :loading="busy" size="large" type="submit">
+        <sa-button
+          :disabled="isLeavingForProvider"
+          :loading="isSigningIn"
+          size="large"
+          type="submit"
+        >
           <template v-slot:default>
             {{ t('common.continue') }}
           </template>

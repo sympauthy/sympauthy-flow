@@ -26,7 +26,11 @@ const {
 
 // No code is asked for until the server says the session stands on the challenge: one typed off
 // it would be checked by nothing.
-const { isLoading, errorMessage: fetchErrorMessage } = useStepLoad(
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  back
+} = useStepLoad(
   () => totpApi.fetchChallenge(),
   async () => {
     // The page asks for one thing, and opens on it, unless the person put the focus elsewhere
@@ -35,7 +39,8 @@ const { isLoading, errorMessage: fetchErrorMessage } = useStepLoad(
     if (card.value?.isFocusOnTitleOrLost()) {
       codeField.value?.focusFirstEmpty()
     }
-  }
+  },
+  { busy }
 )
 
 onMounted(() => {
@@ -46,7 +51,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <base-page>
+  <base-page :back="back">
     <div class="flex justify-center w-full">
       <title-content-card ref="card" size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

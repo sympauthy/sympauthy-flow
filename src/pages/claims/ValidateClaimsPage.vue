@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
-import { injectRequired, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 import { claimsValidationApiKey } from '@/client/api/ClaimsValidationApi'
 import { computed, type ComponentPublicInstance, nextTick, onMounted, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
@@ -21,6 +21,7 @@ import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
 import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
 import { useCountdownTo } from '@/utils/CountdownUtils'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -43,6 +44,7 @@ const validationCode = ref<ValidationCodeResource | undefined>(undefined)
 const codeLength = ref(defaultValidationCodeLength)
 const durationToWaitBeforeResend = useCountdownTo(computed(() => validationCode.value?.resend_date))
 const cancelUrl = ref<string>()
+const backUrl = ref<string>()
 
 const codeField = ref<InstanceType<typeof ValidationCodeField>>()
 const resendButton = ref<ComponentPublicInstance>()
@@ -60,6 +62,11 @@ const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || busy.value || isResending.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
 // "Verify" cannot hold the focus while it reads "Verifying...": a person who pressed it gets it back.
 const {
   submitButton: verifyButton,
@@ -104,7 +111,14 @@ const fetchValidationFlowResult = async (media: string) => {
 
   const response = await claimsValidationApi.fetchValidationFlowResult(media)
   if (response instanceof SuccessApiResponse) {
+    // The step does not apply: the page takes no place in the browser's history, and stays loading
+    // until the person is sent on.
+    if (response.content.redirect_url !== undefined) {
+      await redirectOrReplace(router, response.content.redirect_url)
+      return
+    }
     cancelUrl.value = response.content.cancel_url
+    backUrl.value = response.content.back_url
     await handleValidationFlowResult(response)
   } else {
     fetchErrorMessage.value = getErrorMessage(response)
@@ -220,7 +234,7 @@ onMounted(async () => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>

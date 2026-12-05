@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { object } from 'yup'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
+import { injectRequired, moveOnFrom } from '@/utils/VueUtils'
 import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
@@ -61,28 +61,31 @@ const onSubmit = handleSubmit(async (values: any) => {
   // Whatever is typed leads to the code page, which says nothing about whether an account holds it.
   const response = await resetPasswordApi.requestCode(values.login)
   if (response instanceof SuccessApiResponse) {
-    await redirectOrPush(router, response.content.redirect_url)
+    await moveOnFrom(router, response.content.redirect_url)
   } else {
     submitErrorMessage.value = getErrorMessage(response)
   }
 })
 
 // The step answers a redirect once the person is signed in.
+// Opened from sign-in it offers no way back; reached by going back from the code page, it does.
 const {
   isLoading,
   errorMessage: fetchErrorMessage,
-  cancelUrl
+  cancelUrl,
+  back
 } = useStepLoad(
   () => resetPasswordApi.fetchResetPassword(),
   (step) => {
     identifierClaims.value = step.identifier_claims
-  }
+  },
+  { busy: isSubmitting }
 )
 </script>
 
 <template>
   <!-- Asking for a code cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-url="cancelUrl">
     <div class="flex w-full flex-col items-center gap-6">
       <title-content-card :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
@@ -119,8 +122,9 @@ const {
         </template>
       </title-content-card>
 
+      <!-- Not beside Back, which leads to sign-in too, and withdraws the reset on the way. -->
       <i18n-t
-        v-if="identifierClaims"
+        v-if="identifierClaims && !back.offered"
         keypath="pages.reset_password.request.remembered"
         tag="p"
         class="text-center"

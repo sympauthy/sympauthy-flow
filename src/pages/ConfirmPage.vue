@@ -3,7 +3,7 @@ import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { ShieldCheckIcon } from '@heroicons/vue/20/solid'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
+import { injectRequired, moveOnFrom, onRestoredFromCache } from '@/utils/VueUtils'
 import { confirmApiKey } from '@/client/api/ConfirmApi'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -25,6 +25,12 @@ const { clientName } = storeToRefs(useSessionContext())
 const submitErrorMessage = ref<string | undefined>(undefined)
 const isConfirming = ref(false)
 const isCancelling = ref(false)
+// Both hand the browser to another document: the page shown again from the back-forward cache sends
+// nothing.
+onRestoredFromCache(() => {
+  isConfirming.value = false
+  isCancelling.value = false
+})
 
 // The action code is machine-readable (e.g. enroll_mfa); resolve a human label, falling back to the raw code.
 const actionLabel = computed(() =>
@@ -32,12 +38,18 @@ const actionLabel = computed(() =>
 )
 
 // The step answers a redirect once confirmed, or where the flow asks for no confirmation.
-const { errorMessage: fetchErrorMessage, cancelUrl } = useStepLoad(
+// A flow a client started offers no way back from its confirmation: Back is drawn should it ever.
+const {
+  errorMessage: fetchErrorMessage,
+  cancelUrl,
+  back
+} = useStepLoad(
   () => confirmApi.fetchConfirmation(),
   (step) => {
     action.value = step.action
     requiresReauthentication.value = step.requires_reauthentication ?? false
-  }
+  },
+  { busy: () => isConfirming.value || isCancelling.value }
 )
 
 const onConfirm = async () => {
@@ -46,7 +58,7 @@ const onConfirm = async () => {
 
   const response = await confirmApi.confirm()
   if (response instanceof SuccessApiResponse) {
-    await redirectOrPush(router, response.content.redirect_url)
+    await moveOnFrom(router, response.content.redirect_url)
   } else {
     submitErrorMessage.value = getErrorMessage(response)
     isConfirming.value = false
@@ -63,7 +75,7 @@ const onCancel = () => {
 </script>
 
 <template>
-  <base-page>
+  <base-page :back="back">
     <div class="flex justify-center w-full">
       <title-content-card v-if="action" size="default">
         <template v-slot:title>

@@ -2,7 +2,7 @@
 import BasePage from '@/components/BasePage.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 import { object } from 'yup'
 import { useForm } from 'vee-validate'
 import ClaimGroupsInput from '@/components/claim/group/ClaimGroupsInput.vue'
@@ -19,6 +19,7 @@ import { storeToRefs } from 'pinia'
 import { useFormErrors } from '@/utils/FormUtils'
 import { useDisplayNameFollowing } from '@/utils/DisplayNameUtils'
 import { OpenIdClaim } from '@/utils/OpenIdClaim'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -32,6 +33,7 @@ const submitErrorMessage = ref<string | undefined>(undefined)
 
 const claims = ref<Array<ClaimValueResource>>([])
 const cancelUrl = ref<string>()
+const backUrl = ref<string>()
 
 const { clientName } = storeToRefs(useSessionContext())
 
@@ -47,6 +49,11 @@ const { handleSubmit, isSubmitting, values, errors, validateField, setValues, se
     validationSchema
   })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+const back = useBack({
+  backUrl,
+  busy: () => isLoadingClaims.value || busy.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
 
 // The fields in the order they are drawn, each named as the `id` of its control.
 const fields = computed(() => drawnClaims.value.map((claim) => claim.id))
@@ -86,12 +93,15 @@ const loadClaims = async () => {
     if (response.content.claims !== undefined) {
       claims.value = claimFormService.dropLocksWithoutValue(response.content.claims)
       cancelUrl.value = response.content.cancel_url
+      backUrl.value = response.content.back_url
       const initialValues = claimFormService.getInitialValues(claims.value)
       // Not checked yet: the person has filled in nothing.
       setValues(initialValues, false)
       displayName.start(initialValues[OpenIdClaim.NAME] !== undefined)
     } else if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
+      // The page applies to no step, and takes no place in the browser's history.
+      await redirectOrReplace(router, response.content.redirect_url)
+      return
     }
   } else {
     fetchErrorMessage.value = getErrorMessage(response)
@@ -124,7 +134,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card size="large" :loading="isLoadingClaims" :error="fetchErrorMessage">
         <template v-slot:title>

@@ -109,14 +109,14 @@ async function onSignInClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-up in flight would still move the person on once it answers, away from the sign-in page.
-  if (busy.value || !signInRedirectUrl.value) {
+  if (busy.value || back.goingBack || !signInRedirectUrl.value) {
     return
   }
   await redirectOrPush(router, signInRedirectUrl.value)
 }
 
 // The sign-up step does not apply where it answers a redirect, as where sign-up is disabled.
-const { isLoading, cancelUrl } = useStepLoad(
+const { isLoading, cancelUrl, back } = useStepLoad(
   () => signUpApi.fetchSignUp(),
   (step) => {
     const identifierClaims = claimFormService.dropLocksWithoutValue(
@@ -129,14 +129,17 @@ const { isLoading, cancelUrl } = useStepLoad(
     passwordRules.value = getPasswordRules(step.password?.password_rules)
     signInRedirectUrl.value = step.sign_in_redirect_url
   },
-  async (response) => {
-    await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+  {
+    onError: async (response) => {
+      await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+    },
+    busy
   }
 )
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full flex-col items-center gap-6">
       <title-content-card :loading="isLoading">
         <template v-slot:title>
@@ -197,7 +200,12 @@ const { isLoading, cancelUrl } = useStepLoad(
         tag="p"
         class="text-center"
       >
-        <a v-bind="linkAttributes(signInRedirectUrl, busy)" class="sa-link" @click="onSignInClick">
+        <!-- Outside the card, so locked by hand while a back is on its way. -->
+        <a
+          v-bind="linkAttributes(signInRedirectUrl, busy || back.goingBack)"
+          class="sa-link"
+          @click="onSignInClick"
+        >
           {{ t('pages.sign_up.sign_in_action') }}
         </a>
       </i18n-t>

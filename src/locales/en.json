@@ -9,6 +9,10 @@
     "loading": "Loading..."
   },
   "components": {
+    "back_button": {
+      "back": "Back",
+      "going_back": "Going back..."
+    },
     "sign_in_card": {
       "title": "Sign in",
       "client": "to continue to {client}",

@@ -26,26 +26,30 @@ async function onSignUpClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-in in flight would still move the person on once it answers, away from the sign-up page.
-  if (isSigningIn.value || !signIn.value?.sign_up_redirect_url) {
+  if (isSigningIn.value || back.goingBack || !signIn.value?.sign_up_redirect_url) {
     return
   }
   await redirectOrPush(router, signIn.value.sign_up_redirect_url)
 }
 
 // The sign-in step does not apply where it answers a redirect, as for a person already signed in.
-useStepLoad(
+// It offers a way back only for a re-authentication: none at the start of an authorization.
+const { back } = useStepLoad(
   () => signInApi.fetchSignIn(),
   (step) => {
     signIn.value = step
   },
-  async (response) => {
-    await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+  {
+    onError: async (response) => {
+      await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+    },
+    busy: isSigningIn
   }
 )
 </script>
 
 <template>
-  <base-page :cancel-disabled="isSigningIn" :cancel-url="signIn?.cancel_url">
+  <base-page :back="back" :cancel-disabled="isSigningIn" :cancel-url="signIn?.cancel_url">
     <div class="flex w-full flex-col items-center gap-6">
       <sign-in-card
         v-if="signIn"
@@ -65,7 +69,7 @@ useStepLoad(
         class="text-center"
       >
         <a
-          v-bind="linkAttributes(signIn.sign_up_redirect_url, isSigningIn)"
+          v-bind="linkAttributes(signIn.sign_up_redirect_url, isSigningIn || back.goingBack)"
           class="sa-link"
           @click="onSignUpClick"
         >
