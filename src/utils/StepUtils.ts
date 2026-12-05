@@ -14,7 +14,7 @@ import { redirectOrPush } from '@/utils/VueUtils'
  * goes to [onError] where the page passes one, and is otherwise in `errorMessage`. Nothing is done
  * once the page is left, so that a step answering later moves nobody on.
  *
- * `cancelUrl` is the link leaving the flow the step answers.
+ * `cancelUrl` is the link leaving the flow the step answers, and `backUrl` where it goes back.
  */
 export function useStepLoad<T extends FlowStepResource>(
   fetchStep: () => Promise<SuccessApiResponse<T> | ErrorApiResponse>,
@@ -26,6 +26,7 @@ export function useStepLoad<T extends FlowStepResource>(
   const isLoading = ref(true)
   const errorMessage = ref<string>()
   const cancelUrl = ref<string>()
+  const backUrl = ref<string>()
 
   let unmounted = false
   onUnmounted(() => {
@@ -43,6 +44,7 @@ export function useStepLoad<T extends FlowStepResource>(
         return
       }
       cancelUrl.value = response.content.cancel_url
+      backUrl.value = response.content.back_url
       isLoading.value = false
       await onLoaded(response.content)
     } else if (onError !== undefined) {
@@ -52,5 +54,5 @@ export function useStepLoad<T extends FlowStepResource>(
     }
   })
 
-  return { isLoading, errorMessage, cancelUrl }
+  return { isLoading, errorMessage, cancelUrl, backUrl }
 }

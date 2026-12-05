@@ -3,7 +3,7 @@ import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { ShieldCheckIcon } from '@heroicons/vue/20/solid'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
+import { injectRequired, moveOnFrom } from '@/utils/VueUtils'
 import { confirmApiKey } from '@/client/api/ConfirmApi'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -13,6 +13,7 @@ import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { useSessionContext } from '@/stores/SessionContextStore'
 import { useStepLoad } from '@/utils/StepUtils'
 import { storeToRefs } from 'pinia'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -32,7 +33,12 @@ const actionLabel = computed(() =>
 )
 
 // The step answers a redirect once confirmed, or where the flow asks for no confirmation.
-const { errorMessage: fetchErrorMessage, cancelUrl } = useStepLoad(
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl,
+  backUrl
+} = useStepLoad(
   () => confirmApi.fetchConfirmation(),
   (step) => {
     action.value = step.action
@@ -46,7 +52,7 @@ const onConfirm = async () => {
 
   const response = await confirmApi.confirm()
   if (response instanceof SuccessApiResponse) {
-    await redirectOrPush(router, response.content.redirect_url)
+    await moveOnFrom(router, response.content.redirect_url)
   } else {
     submitErrorMessage.value = getErrorMessage(response)
     isConfirming.value = false
@@ -60,10 +66,18 @@ const onCancel = () => {
   isCancelling.value = true
   document.location.assign(cancelUrl.value)
 }
+
+// The confirmation of a flow a client started offers no way back today; it draws one if its step
+// ever carries it.
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || isConfirming.value || isCancelling.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
 </script>
 
 <template>
-  <base-page>
+  <base-page :back="back">
     <div class="flex justify-center w-full">
       <title-content-card v-if="action" size="default">
         <template v-slot:title>
@@ -97,7 +111,7 @@ const onCancel = () => {
           </p>
 
           <sa-button
-            :disabled="isCancelling"
+            :disabled="isCancelling || back.goingBack"
             :submitting="isConfirming"
             size="large"
             type="button"
@@ -114,7 +128,7 @@ const onCancel = () => {
           <sa-button
             v-if="cancelUrl"
             variant="outline"
-            :disabled="isConfirming"
+            :disabled="isConfirming || back.goingBack"
             :submitting="isCancelling"
             size="large"
             type="button"

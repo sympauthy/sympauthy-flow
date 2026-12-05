@@ -70,6 +70,65 @@ redesign, so the pages were made to accept them in the change that draws what th
 than in one that would only stop refusing them. [Claim
 collection](claim-collection.md#what-the-server-sends-and-what-the-flow-decides) holds the decision.
 
+## Going back
+
+### Why does a failed back stay on the page?
+
+**Decision:** A back that fails shows in an alert at the top of the card, and the person stays on
+the page.
+
+**Options considered:**
+
+- **Sending the person to the error page**, as a step that cannot be loaded does.
+- **Staying on the page**, as a failed submission does.
+
+**Rationale:**
+
+On the pages that offer a way back, a failed submission stays in the card, and the person can try
+again; a back is one more action of the page, and fails the same way. [Going
+back](going-back.md#what-going-back-does) holds the decision.
+
+### Why is the browser's Back held only on a page of a step the session has left?
+
+**Decision:** On a page that draws no Back, the browser's Back is held where it would show a page
+the person went on from by a request to the server, and works as on any site otherwise.
+
+**Options considered:**
+
+- **Holding it on every page that draws no Back.**
+- **Leaving it as it was on every page that draws no Back.**
+- **Letting it leave the flow from a first step however it was reached, and return only from a
+  listed set of pages reached by a link.**
+- **Holding it only where the page before belongs to a step the session has left.**
+
+**Rationale:**
+
+Holding it everywhere would keep a person on sign-up reached from sign-in, where the page before
+still applies. Leaving it as it was shows pages of steps the session has left — the claims page, the
+reset's identifier page, the second factor's pages — drawn again though nothing moved back. Leaving
+from a first step reached by going back needs the flow to count and skip its own history entries,
+and a list of links is wrong as soon as a page gains one, where telling a page left by a request
+from one left by a link needs neither. [Going back](going-back.md#the-browsers-back-and-forward)
+holds the decision.
+
+### Why does the flow add no history entry of its own to catch the browser's Back?
+
+**Decision:** On a page the browser loaded, the browser's Back leaves the page load as it always
+has, and no back is sent.
+
+**Options considered:**
+
+- **An entry of the flow's own**, added as the page loads, whose leaving the flow hears of.
+- **Sending the back as the page closes.**
+- **Nothing in place of a Back that leaves the page load.**
+
+**Rationale:**
+
+A browser skips an entry a page adds before the person has clicked or typed on it, so the same press
+would send a back or not depending on whether the person had used the page. A page closing for the
+browser's Back cannot be told from one closing for a reload or a closed tab, and closing the tab
+would undo a step. [Going back](going-back.md#the-browsers-back-and-forward) holds the decision.
+
 ---
 
 ← [How the flow works](index.md)

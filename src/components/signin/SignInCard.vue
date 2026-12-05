@@ -24,6 +24,8 @@ const props = defineProps<{
   providers: Array<ProviderResource>
   password?: PasswordResource
   resetPasswordRedirectUrl?: string
+  /** Set while a back of the page is on its way: nothing in the card can be used. */
+  goingBack?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +60,7 @@ const { handleSubmit, isSubmitting, values } = useForm({
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
 watch(busy, (value) => emit('busy', value))
+const locked = computed(() => busy.value || props.goingBack === true)
 
 const onSubmit = handleSubmit(async (values: any) => {
   submitError.value = undefined
@@ -77,7 +80,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-in in flight would still move the person on once it answers, away from the reset page.
-  if (busy.value) {
+  if (locked.value) {
     return
   }
   // Held by the app, never put in the address, so that the first reset page opens with it.
@@ -103,7 +106,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
       <provider-button
         v-for="provider of providers"
         :key="provider.id"
-        :disabled="busy"
+        :disabled="locked"
         :provider="provider"
       />
 
@@ -123,7 +126,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         </sa-alert>
 
         <common-input
-          :disabled="busy"
+          :disabled="locked"
           :label="loginLabel"
           autocomplete="username"
           name="login"
@@ -131,7 +134,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         />
 
         <common-input
-          :disabled="busy"
+          :disabled="locked"
           :label="t('common.password')"
           autocomplete="current-password"
           name="password"
@@ -139,7 +142,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
           type="password"
         />
 
-        <sa-button :loading="busy" size="large" type="submit">
+        <sa-button :disabled="goingBack" :loading="busy" size="large" type="submit">
           <template v-slot:default>
             {{ t('common.continue') }}
           </template>
@@ -154,7 +157,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
           :label="t('components.sign_in_card.forgotten_password')"
           :link="{
             href: resetPasswordRedirectUrl,
-            'aria-disabled': busy,
+            'aria-disabled': locked,
             onClick: onForgottenPasswordClick
           }"
         />

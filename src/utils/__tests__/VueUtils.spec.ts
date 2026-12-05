@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { Router } from 'vue-router'
-import { linkAttributes, useSubmission } from '@/utils/VueUtils'
+import { linkAttributes, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 
 describe('useSubmission', () => {
-  const router = { push: vi.fn() } as unknown as Router
+  const router = {
+    push: vi.fn(),
+    currentRoute: { value: { fullPath: '/sign-in?state=abc' } }
+  } as unknown as Router
 
   beforeEach(() => {
     vi.stubGlobal('document', { location: { origin: 'https://auth.example.com' } })
@@ -73,5 +76,46 @@ describe('linkAttributes', () => {
       role: 'link',
       'aria-disabled': 'true'
     })
+  })
+})
+
+describe('redirectOrReplace', () => {
+  const router = { replace: vi.fn() } as unknown as Router
+
+  beforeEach(() => {
+    vi.stubGlobal('document', {
+      location: { origin: 'https://auth.example.com', replace: vi.fn() }
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.mocked(router.replace).mockReset()
+  })
+
+  it('shows a page of the app in place of the one on screen, even when it is the same', async () => {
+    const loadingAnotherPage = await redirectOrReplace(
+      router,
+      'https://auth.example.com/claims/edit?state=abc'
+    )
+
+    expect(loadingAnotherPage).toBe(false)
+    expect(router.replace).toHaveBeenCalledWith({
+      path: '/claims/edit',
+      query: { state: 'abc' },
+      force: true
+    })
+  })
+
+  it("loads a page outside the app in place of the one on screen in the browser's history", async () => {
+    const loadingAnotherPage = await redirectOrReplace(
+      router,
+      'https://client.example.com/callback?error=access_denied'
+    )
+
+    expect(loadingAnotherPage).toBe(true)
+    expect(document.location.replace).toHaveBeenCalledWith(
+      'https://client.example.com/callback?error=access_denied'
+    )
   })
 })

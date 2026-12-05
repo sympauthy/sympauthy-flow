@@ -32,6 +32,7 @@ import {
 } from '@/utils/PasswordRuleUtils'
 import { chosenPasswordSchema } from '@/utils/ValidationUtils'
 import { useFormErrors } from '@/utils/FormUtils'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -109,14 +110,19 @@ async function onSignInClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-up in flight would still move the person on once it answers, away from the sign-in page.
-  if (busy.value || !signInRedirectUrl.value) {
+  if (locked.value || !signInRedirectUrl.value) {
     return
   }
   await redirectOrPush(router, signInRedirectUrl.value)
 }
 
 // The sign-up step does not apply where it answers a redirect, as where sign-up is disabled.
-const { isLoading, cancelUrl } = useStepLoad(
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl,
+  backUrl
+} = useStepLoad(
   () => signUpApi.fetchSignUp(),
   (step) => {
     const identifierClaims = claimFormService.dropLocksWithoutValue(
@@ -133,10 +139,18 @@ const { isLoading, cancelUrl } = useStepLoad(
     await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
   }
 )
+
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || busy.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
+// Nothing in the card can be used while a sign-up or a back is on its way.
+const locked = computed(() => busy.value || back.goingBack)
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full flex-col items-center gap-6">
       <title-content-card :loading="isLoading">
         <template v-slot:title>
@@ -160,13 +174,13 @@ const { isLoading, cancelUrl } = useStepLoad(
 
             <claims-input-group
               :claims="signUpClaims"
-              :disabled="busy"
+              :disabled="locked"
               :error-messages="serverErrors"
             />
 
             <common-field
               v-if="passwordEnabled"
-              :disabled="busy"
+              :disabled="locked"
               :error-message="serverErrors['password']"
               :label="t('common.password')"
               autocomplete="new-password"
@@ -179,7 +193,7 @@ const { isLoading, cancelUrl } = useStepLoad(
               </template>
             </common-field>
 
-            <sa-button :loading="busy" size="large" type="submit">
+            <sa-button :disabled="back.goingBack" :loading="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('common.continue') }}
               </template>
@@ -197,7 +211,11 @@ const { isLoading, cancelUrl } = useStepLoad(
         tag="p"
         class="text-center"
       >
-        <a v-bind="linkAttributes(signInRedirectUrl, busy)" class="sa-link" @click="onSignInClick">
+        <a
+          v-bind="linkAttributes(signInRedirectUrl, locked)"
+          class="sa-link"
+          @click="onSignInClick"
+        >
           {{ t('pages.sign_up.sign_in_action') }}
         </a>
       </i18n-t>

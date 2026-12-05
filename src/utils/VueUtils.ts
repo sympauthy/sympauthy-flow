@@ -1,5 +1,6 @@
 import { computed, inject, type InjectionKey, type Ref, ref } from 'vue'
-import type { RouteLocationRaw, Router } from 'vue-router'
+import type { RouteLocationPathRaw, Router } from 'vue-router'
+import { markLeft } from '@/utils/HistoryUtils'
 
 export function injectRequired<T>(key: InjectionKey<T> | string): T {
   const injected = inject(key)
@@ -9,7 +10,7 @@ export function injectRequired<T>(key: InjectionKey<T> | string): T {
   return injected
 }
 
-export function makeRouteFromRedirectUri(redirectUri: string): RouteLocationRaw {
+export function makeRouteFromRedirectUri(redirectUri: string): RouteLocationPathRaw {
   const redirectUrl = new URL(redirectUri)
   // Strip the BASE_URL prefix from the pathname so Vue Router doesn't prepend it again.
   // e.g. with BASE_URL=/flow, "/flow/admin/callback" becomes "/admin/callback".
@@ -19,7 +20,7 @@ export function makeRouteFromRedirectUri(redirectUri: string): RouteLocationRaw 
     path = path.slice(base.length) || '/'
   }
 
-  const route: RouteLocationRaw = {
+  const route: RouteLocationPathRaw = {
     path
   }
   if (redirectUrl.searchParams.size > 0) {
@@ -54,6 +55,37 @@ export async function redirectOrPush(router: Router, redirectUri: string): Promi
 }
 
 /**
+ * Send the end-user to [redirectUri] as redirectOrPush does, the page it leads to taking the place of
+ * the one on screen in the browser's history rather than adding an entry after it.
+ *
+ * It is shown even when it is the page on screen: the session stands on its step.
+ *
+ * Return whether the browser is loading another page.
+ */
+export async function redirectOrReplace(router: Router, redirectUri: string): Promise<boolean> {
+  const base = import.meta.env.BASE_URL?.replace(/\/+$/, '') ?? ''
+  const baseUrl = document.location.origin + base
+  if (redirectUri.startsWith(baseUrl)) {
+    await router.replace({ ...makeRouteFromRedirectUri(redirectUri), force: true })
+    return false
+  } else {
+    document.location.replace(redirectUri)
+    return true
+  }
+}
+
+/**
+ * Move on to [redirectUri], answered by a request the page sent: the page's step is one the session
+ * has left, which the browser's Back no longer shows.
+ *
+ * Return whether the browser is loading another page.
+ */
+export async function moveOnFrom(router: Router, redirectUri: string): Promise<boolean> {
+  markLeft(router.currentRoute.value.fullPath)
+  return redirectOrPush(router, redirectUri)
+}
+
+/**
  * Return whether a click on a link follows it in place: a link opened in another tab or window is
  * a full page load, which the app does not take over.
  */
@@ -77,6 +109,7 @@ export function linkAttributes(
 
 /**
  * Follow a submission that may complete the session, such as a sign-in or a code being checked.
+ * Moving on from it leaves the page's step, as moveOnFrom does.
  *
  * `busy` is true while the submission is on its way, and stays true once its answer moves the
  * person on, until the page is left: another page can take seconds to load, and a control pressed
@@ -91,7 +124,7 @@ export function useSubmission(router: Router, isSubmitting: Ref<boolean>) {
     movingOn.value = true
     let loadingAnotherPage = false
     try {
-      loadingAnotherPage = await redirectOrPush(router, redirectUri)
+      loadingAnotherPage = await moveOnFrom(router, redirectUri)
     } finally {
       movingOn.value = loadingAnotherPage
     }

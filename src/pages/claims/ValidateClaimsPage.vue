@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
-import { injectRequired, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
 import { claimsValidationApiKey } from '@/client/api/ClaimsValidationApi'
 import { computed, type ComponentPublicInstance, nextTick, onMounted, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
@@ -21,6 +21,7 @@ import { getStateQueryParam, makeUnknownErrorRoute } from '@/router'
 import { formatToCountdown } from '@/utils/DurationUtils.ts'
 import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
 import { useCountdownTo } from '@/utils/CountdownUtils'
+import { unlessGoingBack, useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -43,6 +44,7 @@ const validationCode = ref<ValidationCodeResource | undefined>(undefined)
 const codeLength = ref(defaultValidationCodeLength)
 const durationToWaitBeforeResend = useCountdownTo(computed(() => validationCode.value?.resend_date))
 const cancelUrl = ref<string>()
+const backUrl = ref<string>()
 
 const codeField = ref<InstanceType<typeof ValidationCodeField>>()
 const resendButton = ref<ComponentPublicInstance>()
@@ -60,6 +62,13 @@ const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || busy.value || isResending.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
+// Nothing in the card can be used while a code is checked or a back is on its way.
+const locked = computed(() => busy.value || back.goingBack)
 // "Verify" cannot hold the focus while it reads "Verifying...": a person who pressed it gets it back.
 const {
   submitButton: verifyButton,
@@ -105,7 +114,13 @@ const fetchValidationFlowResult = async (media: string) => {
   const response = await claimsValidationApi.fetchValidationFlowResult(media)
   if (response instanceof SuccessApiResponse) {
     cancelUrl.value = response.content.cancel_url
-    await handleValidationFlowResult(response)
+    backUrl.value = response.content.back_url
+    // The step does not apply: the person did nothing on the page, which they leave.
+    if (response.content.redirect_url !== undefined) {
+      await redirectOrPush(router, response.content.redirect_url)
+    } else {
+      await handleValidationFlowResult(response)
+    }
   } else {
     fetchErrorMessage.value = getErrorMessage(response)
   }
@@ -131,7 +146,7 @@ const onResend = async () => {
     return
   }
   // A code being checked, or one that moved the person on, would be replaced by the new one.
-  if (isResending.value || busy.value) {
+  if (isResending.value || locked.value) {
     return
   }
   isResending.value = true
@@ -206,7 +221,7 @@ const submit = handleSubmit(
 )
 
 // Reads whether "Verify" has the focus before it is disabled, which takes the focus from it.
-const onSubmit = wrapSubmit(submit)
+const onSubmit = unlessGoingBack(back, wrapSubmit(submit))
 
 onMounted(async () => {
   if (media === undefined) {
@@ -220,7 +235,7 @@ onMounted(async () => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <title-content-card size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
@@ -243,13 +258,13 @@ onMounted(async () => {
               autofocus
               :code-length="codeLength"
               name="code"
-              :readonly="busy"
+              :readonly="locked"
             />
 
             <!-- Not while a resend is in flight: a resend that went through clears the boxes. -->
             <sa-button
               ref="verifyButton"
-              :disabled="isResending"
+              :disabled="isResending || back.goingBack"
               :submitting="busy"
               size="large"
               type="submit"
@@ -293,7 +308,7 @@ onMounted(async () => {
                 <!-- A button, not a link: a resend changes the screen, it does not navigate. -->
                 <sa-button
                   ref="resendButton"
-                  :disabled="busy"
+                  :disabled="locked"
                   type="button"
                   variant="text"
                   @click="onResend"

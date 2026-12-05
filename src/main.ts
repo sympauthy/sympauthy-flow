@@ -19,6 +19,7 @@ import { ConfirmApi, confirmApiKey } from '@/client/api/ConfirmApi'
 import { ResetPasswordApi, resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { brandKey, getBrandName } from '@/utils/BrandUtils'
 import { ContextApi } from '@/client/api/ContextApi'
+import { BackApi, backApiKey } from '@/client/api/BackApi'
 import { SessionContextService } from '@/services/SessionContextService'
 
 const pinia = createPinia()
@@ -46,4 +47,5 @@ app
   .provide(totpApiKey, new TotpApi(pinia))
   .provide(confirmApiKey, new ConfirmApi(pinia))
   .provide(resetPasswordApiKey, new ResetPasswordApi(pinia))
+  .provide(backApiKey, new BackApi(pinia))
   .mount('#app')

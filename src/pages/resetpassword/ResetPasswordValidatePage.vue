@@ -21,6 +21,7 @@ import { useCountdownTo } from '@/utils/CountdownUtils'
 import { or } from '@/utils/StringUtils'
 import { defaultValidationCodeLength } from '@/client/model/ValidationCodeResource'
 import { i18n } from '@/i18n'
+import { unlessGoingBack, useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -33,6 +34,7 @@ const isResending = ref(false)
 const login = ref<string>()
 const identifierClaims = ref<Array<CollectableClaimResource>>()
 const cancelUrl = ref<string>()
+const backUrl = ref<string>()
 const resendDate = ref<string>()
 // The boxes the page draws, as many as the deployment's codes have digits.
 const codeLength = ref(defaultValidationCodeLength)
@@ -65,6 +67,16 @@ const { handleSubmit, defineField, isSubmitting, resetForm } = useForm({
   validationSchema: validationSchema
 })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
+const back = useBack({
+  backUrl,
+  busy: () =>
+    (!isLoaded.value && fetchErrorMessage.value === undefined) || busy.value || isResending.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined,
+  // The identifier page is filled with the identifier this page names, however the person goes back.
+  onGoBack: () => {
+    resetPassword.login = login.value
+  }
+})
 defineField('code', {
   validateOnBlur: false,
   validateOnChange: false,
@@ -73,7 +85,7 @@ defineField('code', {
 })
 
 const onResend = async () => {
-  if (isResending.value) {
+  if (isResending.value || back.goingBack) {
     return
   }
   isResending.value = true
@@ -114,12 +126,18 @@ const onResend = async () => {
   }
 }
 
+// A back where the step offers one, so that the reset waits for an identifier again. Without one,
+// the server is not told, and the reset still waits for its code.
 const onUseDifferentLogin = async () => {
+  if (back.offered) {
+    back.press()
+    return
+  }
   resetPassword.login = login.value
   await router.push({ name: 'ResetPassword', query: { state: getStateQueryParam(route) } })
 }
 
-const onSubmit = handleSubmit(async (values, ctx) => {
+const submit = handleSubmit(async (values, ctx) => {
   submitErrorMessage.value = undefined
 
   const response = await resetPasswordApi.validateCode(values['code'])
@@ -131,6 +149,7 @@ const onSubmit = handleSubmit(async (values, ctx) => {
     submitErrorMessage.value = getErrorMessage(response)
   }
 })
+const onSubmit = unlessGoingBack(back, submit)
 
 onMounted(async () => {
   // The identifier claims word the page, as on the first page, however this page was opened.
@@ -157,6 +176,7 @@ onMounted(async () => {
     resendDate.value = validation.content.resend_date
     codeLength.value = validation.content.code_length ?? defaultValidationCodeLength
     cancelUrl.value = validation.content.cancel_url
+    backUrl.value = validation.content.back_url
     identifierClaims.value = configuration.content.identifier_claims
   }
 })
@@ -168,7 +188,7 @@ onUnmounted(() => {
 
 <template>
   <!-- A resend cannot complete the session: leaving stays available meanwhile. -->
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
       <title-content-card :loading="!isLoaded" :error="fetchErrorMessage">
         <template v-slot:title>
@@ -195,10 +215,16 @@ onUnmounted(() => {
               autofocus
               :code-length="codeLength"
               name="code"
+              :readonly="back.goingBack"
             />
 
             <!-- Not while a resend is in flight: a resend that went through clears the boxes. -->
-            <sa-button :disabled="isResending" :submitting="busy" size="large" type="submit">
+            <sa-button
+              :disabled="isResending || back.goingBack"
+              :submitting="busy"
+              size="large"
+              type="submit"
+            >
               <template v-slot:default>
                 {{ t('pages.reset_password.validate.submit') }}
               </template>
@@ -221,7 +247,7 @@ onUnmounted(() => {
               <sa-button
                 v-else
                 ref="resendButton"
-                :disabled="busy"
+                :disabled="busy || back.goingBack"
                 :submitting="isResending"
                 type="button"
                 variant="text"
@@ -236,7 +262,13 @@ onUnmounted(() => {
               </sa-button>
             </div>
 
-            <sa-button :disabled="busy" type="button" variant="text" @click="onUseDifferentLogin">
+            <!-- A back where the step offers one: unavailable whenever Back is. -->
+            <sa-button
+              :disabled="back.offered ? back.disabled || back.goingBack : busy"
+              type="button"
+              variant="text"
+              @click="onUseDifferentLogin"
+            >
               {{ t('pages.reset_password.validate.different_login', [loginLabel]) }}
             </sa-button>
           </div>

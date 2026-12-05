@@ -14,6 +14,15 @@ describe('signInFlowResourceSchema', () => {
     ).toBe(true)
   })
 
+  it('accepts the way back of a re-authentication', () => {
+    expect(
+      validate({
+        providers: [],
+        back_url: 'https://auth.example.com/api/v1/flow/back?page=reauthentication&state=abc'
+      })
+    ).toBe(true)
+  })
+
   it('accepts a step without a link leaving the flow', () => {
     expect(validate({ providers: [] })).toBe(true)
   })

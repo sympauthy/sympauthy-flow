@@ -10,6 +10,7 @@ import { signInApiKey } from '@/client/api/SignInApi'
 import type { SignInFlowResource } from '@/client/model/SignInFlowResource'
 import { getStateQueryParam, makeApiErrorRoute } from '@/router'
 import { useStepLoad } from '@/utils/StepUtils'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -26,14 +27,15 @@ async function onSignUpClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-in in flight would still move the person on once it answers, away from the sign-up page.
-  if (isSigningIn.value || !signIn.value?.sign_up_redirect_url) {
+  if (isSigningIn.value || back.goingBack || !signIn.value?.sign_up_redirect_url) {
     return
   }
   await redirectOrPush(router, signIn.value.sign_up_redirect_url)
 }
 
 // The sign-in step does not apply where it answers a redirect, as for a person already signed in.
-useStepLoad(
+// It offers a way back only for a re-authentication: none at the start of an authorization.
+const { isLoading, backUrl } = useStepLoad(
   () => signInApi.fetchSignIn(),
   (step) => {
     signIn.value = step
@@ -42,14 +44,21 @@ useStepLoad(
     await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
   }
 )
+
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || isSigningIn.value,
+  loadFailed: false
+})
 </script>
 
 <template>
-  <base-page :cancel-disabled="isSigningIn" :cancel-url="signIn?.cancel_url">
+  <base-page :back="back" :cancel-disabled="isSigningIn" :cancel-url="signIn?.cancel_url">
     <div class="flex w-full flex-col items-center gap-6">
       <sign-in-card
         v-if="signIn"
         @busy="isSigningIn = $event"
+        :going-back="back.goingBack"
         :password="signIn.password"
         :providers="signIn.providers ?? []"
         :reset-password-redirect-url="signIn.reset_password_redirect_url"
@@ -65,7 +74,7 @@ useStepLoad(
         class="text-center"
       >
         <a
-          v-bind="linkAttributes(signIn.sign_up_redirect_url, isSigningIn)"
+          v-bind="linkAttributes(signIn.sign_up_redirect_url, isSigningIn || back.goingBack)"
           class="sa-link"
           @click="onSignUpClick"
         >

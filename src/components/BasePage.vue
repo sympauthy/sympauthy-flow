@@ -1,22 +1,29 @@
 <script setup lang="ts">
 import { SaBrandLogo, SaButton } from '@sympauthy/design'
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { brandKey, getBrandName, SYMPAUTHY_NAME } from '@/utils/BrandUtils'
 import { injectRequired } from '@/utils/VueUtils'
 import { useSessionContext } from '@/stores/SessionContextStore'
 import { storeToRefs } from 'pinia'
+import { type Back, backKey } from '@/utils/BackUtils'
 
 interface Props {
   /** Link leaving the flow, from the step; no link is shown without it. */
   cancelUrl?: string
   /** Set while a submission that may complete the session is on its way. */
   cancelDisabled?: boolean
+  /** The page's way back, drawn by its card where the step offers one. */
+  back?: Back
 }
 
 const props = withDefaults(defineProps<Props>(), {
   cancelDisabled: false
 })
+
+if (props.back !== undefined) {
+  provide(backKey, props.back)
+}
 
 const { t } = useI18n()
 const brand = injectRequired(brandKey)
@@ -37,6 +44,8 @@ const cancelLabel = computed(() => {
 // a browser's link preview, which would end it while the person is still on the page.
 function onCancel() {
   if (props.cancelUrl !== undefined) {
+    // No back may race it.
+    props.back?.leave()
     document.location.assign(props.cancelUrl)
   }
 }

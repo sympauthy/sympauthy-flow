@@ -10,7 +10,7 @@ const push = vi.fn()
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
-  useRouter: () => ({ push })
+  useRouter: () => ({ push, currentRoute: { value: { fullPath: '/mfa/totp?state=abc' } } })
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => ({

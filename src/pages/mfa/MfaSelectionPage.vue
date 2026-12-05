@@ -11,6 +11,7 @@ import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 import { isFocusLost, isReachedFromAnotherPage } from '@/utils/FocusUtils'
 import { isStringNotEmpty } from '@/utils/StringUtils'
 import { useStepLoad } from '@/utils/StepUtils'
+import { useBack } from '@/utils/BackUtils'
 
 type MfaKind = 'enrollment' | 'challenge'
 
@@ -25,6 +26,7 @@ const methods = ref<MfaMethodResource[] | undefined>(undefined)
 const skipRedirectUrl = ref<string | undefined>(undefined)
 
 const methodCard = ref<InstanceType<typeof MfaMethodSelectionCard>>()
+const isSkipping = ref(false)
 
 // An enrollment the person may skip is worded as an offer. One without a skip is required, and
 // offers none, whatever the server does today.
@@ -34,7 +36,12 @@ const messagesKey = computed(() =>
     : `pages.mfa.${mfaKind}`
 )
 
-const { errorMessage: fetchErrorMessage, cancelUrl } = useStepLoad(
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl,
+  backUrl
+} = useStepLoad(
   () =>
     mfaKind === 'enrollment' ? mfaApi.fetchEnrollmentSelection() : mfaApi.fetchChallengeSelection(),
   async (step) => {
@@ -49,19 +56,27 @@ const { errorMessage: fetchErrorMessage, cancelUrl } = useStepLoad(
     }
   }
 )
+
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || isSkipping.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
 </script>
 
 <template>
-  <base-page :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-url="cancelUrl">
     <div class="flex justify-center w-full">
       <mfa-method-selection-card
         v-if="methods"
         ref="methodCard"
         :description="t(`${messagesKey}.description`)"
+        :going-back="back.goingBack"
         :methods="methods"
         :mfa-kind="mfaKind"
         :skip-redirect-url="skipRedirectUrl"
         :title="t(`${messagesKey}.title`)"
+        @skipping="isSkipping = $event"
       />
       <title-content-card v-else :loading="!fetchErrorMessage" :error="fetchErrorMessage">
         <template v-slot:title>{{ t(`pages.mfa.${mfaKind}.title`) }}</template>

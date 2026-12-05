@@ -14,6 +14,7 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { notBlankString } from '@/utils/ValidationUtils'
 import { useStepLoad } from '@/utils/StepUtils'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -47,17 +48,24 @@ const onSubmit = handleSubmit(async (values) => {
 const {
   isLoading,
   errorMessage: fetchErrorMessage,
-  cancelUrl
+  cancelUrl,
+  backUrl
 } = useStepLoad(
   () => resetPasswordApi.fetchChoice(),
   (step) => {
     login.value = step.login
   }
 )
+
+const back = useBack({
+  backUrl,
+  busy: () => isLoading.value || busy.value,
+  loadFailed: () => fetchErrorMessage.value !== undefined
+})
 </script>
 
 <template>
-  <base-page :cancel-disabled="busy" :cancel-url="cancelUrl">
+  <base-page :back="back" :cancel-disabled="busy" :cancel-url="cancelUrl">
     <div class="flex w-full justify-center">
       <title-content-card :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
@@ -78,7 +86,7 @@ const {
             <input :value="login" autocomplete="username" hidden type="text" />
 
             <common-input
-              :disabled="busy"
+              :disabled="busy || back.goingBack"
               :label="t('pages.reset_password.choose.label')"
               autocomplete="new-password"
               name="password"
@@ -86,7 +94,7 @@ const {
               type="password"
             />
 
-            <sa-button :submitting="busy" size="large" type="submit">
+            <sa-button :disabled="back.goingBack" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('common.continue') }}
               </template>

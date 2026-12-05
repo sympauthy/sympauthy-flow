@@ -9,6 +9,8 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 
 export interface QueryOptions {
   path: string
+  /** The query of the request, ahead of the state a `GET` appends. */
+  query?: URLSearchParams
   authenticated?: boolean
   /** The state authenticating the request, in place of the one in the page's address. */
   state?: string
@@ -74,6 +76,7 @@ export class AbstractApi {
   private async getUrl(method: string, options: QueryOptions): Promise<string | ErrorApiResponse> {
     const url = new URL(`${document.location.protocol}//${document.location.host}`)
     url.pathname = options.path
+    options.query?.forEach((value, key) => url.searchParams.append(key, value))
     if (options.authenticated && method === 'get') {
       const state = await this.getState(options)
       if (state instanceof ErrorApiResponse) {
