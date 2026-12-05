@@ -10,7 +10,6 @@ import { signInApiKey } from '@/client/api/SignInApi'
 import type { SignInFlowResource } from '@/client/model/SignInFlowResource'
 import { getStateQueryParam, makeApiErrorRoute } from '@/router'
 import { useStepLoad } from '@/utils/StepUtils'
-import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -35,21 +34,18 @@ async function onSignUpClick(event: MouseEvent) {
 
 // The sign-in step does not apply where it answers a redirect, as for a person already signed in.
 // It offers a way back only for a re-authentication: none at the start of an authorization.
-const { isLoading, backUrl } = useStepLoad(
+const { back } = useStepLoad(
   () => signInApi.fetchSignIn(),
   (step) => {
     signIn.value = step
   },
-  async (response) => {
-    await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+  {
+    onError: async (response) => {
+      await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
+    },
+    busy: isSigningIn
   }
 )
-
-const back = useBack({
-  backUrl,
-  busy: () => isLoading.value || isSigningIn.value,
-  loadFailed: false
-})
 </script>
 
 <template>
@@ -58,7 +54,6 @@ const back = useBack({
       <sign-in-card
         v-if="signIn"
         @busy="isSigningIn = $event"
-        :going-back="back.goingBack"
         :password="signIn.password"
         :providers="signIn.providers ?? []"
         :reset-password-redirect-url="signIn.reset_password_redirect_url"

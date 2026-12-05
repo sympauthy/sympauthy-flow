@@ -61,7 +61,10 @@ defineExpose({ focusTitle, isFocusOnTitleOrLost })
       <sa-alert v-if="back && showsBack && back.errorMessage">{{ back.errorMessage }}</sa-alert>
       <sa-alert v-if="error">{{ error }}</sa-alert>
       <sa-loading-state v-else-if="loading" size="lg" />
-      <slot v-else name="default"></slot>
+      <!-- Nothing in the card body can be used while a back is on its way, Enter in a field included. -->
+      <div v-else class="contents" :inert="back?.goingBack || undefined">
+        <slot name="default"></slot>
+      </div>
     </div>
   </sa-card>
 </template>

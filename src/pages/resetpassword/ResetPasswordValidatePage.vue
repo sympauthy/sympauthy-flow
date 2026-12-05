@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { object, string } from 'yup'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 import { isFocusLost } from '@/utils/FocusUtils'
 import { resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
@@ -21,7 +21,7 @@ import { useCountdownTo } from '@/utils/CountdownUtils'
 import { or } from '@/utils/StringUtils'
 import { defaultValidationCodeLength } from '@/client/model/ValidationCodeResource'
 import { i18n } from '@/i18n'
-import { unlessGoingBack, useBack } from '@/utils/BackUtils'
+import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -85,7 +85,7 @@ defineField('code', {
 })
 
 const onResend = async () => {
-  if (isResending.value || back.goingBack) {
+  if (isResending.value) {
     return
   }
   isResending.value = true
@@ -137,7 +137,7 @@ const onUseDifferentLogin = async () => {
   await router.push({ name: 'ResetPassword', query: { state: getStateQueryParam(route) } })
 }
 
-const submit = handleSubmit(async (values, ctx) => {
+const onSubmit = handleSubmit(async (values, ctx) => {
   submitErrorMessage.value = undefined
 
   const response = await resetPasswordApi.validateCode(values['code'])
@@ -149,7 +149,6 @@ const submit = handleSubmit(async (values, ctx) => {
     submitErrorMessage.value = getErrorMessage(response)
   }
 })
-const onSubmit = unlessGoingBack(back, submit)
 
 onMounted(async () => {
   // The identifier claims word the page, as on the first page, however this page was opened.
@@ -165,9 +164,10 @@ onMounted(async () => {
       fetchErrorMessage.value = getErrorMessage(response)
       return
     }
-    // The step does not apply, before a code was asked for or once it was accepted.
+    // The step does not apply, before a code was asked for or once it was accepted: the page takes
+    // no place in the browser's history.
     if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
+      await redirectOrReplace(router, response.content.redirect_url)
       return
     }
   }
@@ -215,16 +215,10 @@ onUnmounted(() => {
               autofocus
               :code-length="codeLength"
               name="code"
-              :readonly="back.goingBack"
             />
 
             <!-- Not while a resend is in flight: a resend that went through clears the boxes. -->
-            <sa-button
-              :disabled="isResending || back.goingBack"
-              :submitting="busy"
-              size="large"
-              type="submit"
-            >
+            <sa-button :disabled="isResending" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.reset_password.validate.submit') }}
               </template>
@@ -247,7 +241,7 @@ onUnmounted(() => {
               <sa-button
                 v-else
                 ref="resendButton"
-                :disabled="busy || back.goingBack"
+                :disabled="busy"
                 :submitting="isResending"
                 type="button"
                 variant="text"
@@ -264,7 +258,7 @@ onUnmounted(() => {
 
             <!-- A back where the step offers one: unavailable whenever Back is. -->
             <sa-button
-              :disabled="back.offered ? back.disabled || back.goingBack : busy"
+              :disabled="back.offered ? back.disabled : busy"
               type="button"
               variant="text"
               @click="onUseDifferentLogin"

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
-import { injectRequired } from '@/utils/VueUtils'
+import { injectRequired, moveOnFrom, onRestoredFromCache } from '@/utils/VueUtils'
 import { mfaApiKey } from '@/client/api/MfaApi'
 import { computed, nextTick, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import MfaMethodSelectionCard from '@/components/mfa/MfaMethodSelectionCard.vue'
@@ -11,12 +11,12 @@ import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 import { isFocusLost, isReachedFromAnotherPage } from '@/utils/FocusUtils'
 import { isStringNotEmpty } from '@/utils/StringUtils'
 import { useStepLoad } from '@/utils/StepUtils'
-import { useBack } from '@/utils/BackUtils'
 
 type MfaKind = 'enrollment' | 'challenge'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const mfaApi = injectRequired(mfaApiKey)
 
 // Whether this page selects a method to enroll or an enrolled method to challenge is set by the route meta.
@@ -26,7 +26,11 @@ const methods = ref<MfaMethodResource[] | undefined>(undefined)
 const skipRedirectUrl = ref<string | undefined>(undefined)
 
 const methodCard = ref<InstanceType<typeof MfaMethodSelectionCard>>()
+// Set once a skip is pressed: it loads another page, and stays set until then.
 const isSkipping = ref(false)
+onRestoredFromCache(() => {
+  isSkipping.value = false
+})
 
 // An enrollment the person may skip is worded as an offer. One without a skip is required, and
 // offers none, whatever the server does today.
@@ -37,10 +41,9 @@ const messagesKey = computed(() =>
 )
 
 const {
-  isLoading,
   errorMessage: fetchErrorMessage,
   cancelUrl,
-  backUrl
+  back
 } = useStepLoad(
   () =>
     mfaKind === 'enrollment' ? mfaApi.fetchEnrollmentSelection() : mfaApi.fetchChallengeSelection(),
@@ -54,14 +57,23 @@ const {
     if (isReachedFromAnotherPage() && isFocusLost()) {
       methodCard.value?.focusTitle()
     }
-  }
+  },
+  { busy: isSkipping }
 )
 
-const back = useBack({
-  backUrl,
-  busy: () => isLoading.value || isSkipping.value,
-  loadFailed: () => fetchErrorMessage.value !== undefined
-})
+// The skip the card asks for, which loads the step after it.
+async function onSkip() {
+  if (skipRedirectUrl.value === undefined || isSkipping.value) {
+    return
+  }
+  isSkipping.value = true
+  let loadingAnotherPage = false
+  try {
+    loadingAnotherPage = await moveOnFrom(router, skipRedirectUrl.value)
+  } finally {
+    isSkipping.value = loadingAnotherPage
+  }
+}
 </script>
 
 <template>
@@ -71,12 +83,12 @@ const back = useBack({
         v-if="methods"
         ref="methodCard"
         :description="t(`${messagesKey}.description`)"
-        :going-back="back.goingBack"
         :methods="methods"
         :mfa-kind="mfaKind"
         :skip-redirect-url="skipRedirectUrl"
+        :skipping="isSkipping"
         :title="t(`${messagesKey}.title`)"
-        @skipping="isSkipping = $event"
+        @skip="onSkip"
       />
       <title-content-card v-else :loading="!fetchErrorMessage" :error="fetchErrorMessage">
         <template v-slot:title>{{ t(`pages.mfa.${mfaKind}.title`) }}</template>

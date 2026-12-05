@@ -2,7 +2,13 @@
 import { SaAlert, SaButton, SaLink } from '@sympauthy/design'
 import { useI18n } from 'vue-i18n'
 import { signInApiKey } from '@/client/api/SignInApi'
-import { injectRequired, isClickInPlace, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import {
+  injectRequired,
+  isClickInPlace,
+  onRestoredFromCache,
+  redirectOrPush,
+  useSubmission
+} from '@/utils/VueUtils'
 import { object, string } from 'yup'
 import { useForm } from 'vee-validate'
 import { computed, ref, watch } from 'vue'
@@ -24,13 +30,11 @@ const props = defineProps<{
   providers: Array<ProviderResource>
   password?: PasswordResource
   resetPasswordRedirectUrl?: string
-  /** Set while a back of the page is on its way: nothing in the card can be used. */
-  goingBack?: boolean
 }>()
 
 const emit = defineEmits<{
-  // Whether a sign-in is on its way or has moved the person on, for the controls the page draws
-  // outside the card.
+  // Whether a sign-in is on its way or has moved the person on, a provider's included, for the
+  // controls the page draws outside the card.
   busy: [busy: boolean]
 }>()
 
@@ -58,9 +62,15 @@ const validationSchema = object({
 const { handleSubmit, isSubmitting, values } = useForm({
   validationSchema: validationSchema
 })
-const { busy, moveOn } = useSubmission(router, isSubmitting)
+const { busy: isSigningIn, moveOn } = useSubmission(router, isSubmitting)
+// Set once a provider is pressed: the browser loads the provider's page, which no other request of
+// the page may race.
+const isLeavingForProvider = ref(false)
+onRestoredFromCache(() => {
+  isLeavingForProvider.value = false
+})
+const busy = computed(() => isSigningIn.value || isLeavingForProvider.value)
 watch(busy, (value) => emit('busy', value))
-const locked = computed(() => busy.value || props.goingBack === true)
 
 const onSubmit = handleSubmit(async (values: any) => {
   submitError.value = undefined
@@ -80,7 +90,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
   }
   event.preventDefault()
   // A sign-in in flight would still move the person on once it answers, away from the reset page.
-  if (locked.value) {
+  if (busy.value) {
     return
   }
   // Held by the app, never put in the address, so that the first reset page opens with it.
@@ -106,8 +116,9 @@ async function onForgottenPasswordClick(event: MouseEvent) {
       <provider-button
         v-for="provider of providers"
         :key="provider.id"
-        :disabled="locked"
+        :disabled="busy"
         :provider="provider"
+        @leaving="isLeavingForProvider = true"
       />
 
       <div
@@ -126,7 +137,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         </sa-alert>
 
         <common-input
-          :disabled="locked"
+          :disabled="busy"
           :label="loginLabel"
           autocomplete="username"
           name="login"
@@ -134,7 +145,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         />
 
         <common-input
-          :disabled="locked"
+          :disabled="busy"
           :label="t('common.password')"
           autocomplete="current-password"
           name="password"
@@ -142,7 +153,12 @@ async function onForgottenPasswordClick(event: MouseEvent) {
           type="password"
         />
 
-        <sa-button :disabled="goingBack" :loading="busy" size="large" type="submit">
+        <sa-button
+          :disabled="isLeavingForProvider"
+          :loading="isSigningIn"
+          size="large"
+          type="submit"
+        >
           <template v-slot:default>
             {{ t('common.continue') }}
           </template>
@@ -157,7 +173,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
           :label="t('components.sign_in_card.forgotten_password')"
           :link="{
             href: resetPasswordRedirectUrl,
-            'aria-disabled': locked,
+            'aria-disabled': busy,
             onClick: onForgottenPasswordClick
           }"
         />

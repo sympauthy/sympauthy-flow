@@ -5,7 +5,7 @@ import { type Component, computed, ref } from 'vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { isClickInPlace, linkAttributes, moveOnFrom, redirectOrPush } from '@/utils/VueUtils'
+import { isClickInPlace, linkAttributes, redirectOrPush } from '@/utils/VueUtils'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 import { isStringNotEmpty } from '@/utils/StringUtils'
 
@@ -16,24 +16,21 @@ interface Props {
   title: string
   description: string
   skipRedirectUrl?: string
-  /** Set while a back of the page is on its way: nothing in the card can be used. */
-  goingBack?: boolean
+  /** Set once a skip is pressed, which no other control of the card may race. */
+  skipping?: boolean
 }
 
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  // Whether a skip is on its way, which no back may race.
-  skipping: [skipping: boolean]
+  // The person skips the enrollment, which the page sends.
+  skip: []
 }>()
 
 const { t, te } = useI18n()
 const router = useRouter()
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
-// Set once a skip is pressed: it loads another page, and stays set until then.
-const isSkipping = ref(false)
-const locked = computed(() => isSkipping.value || props.goingBack === true)
 
 const methodIcons: Record<string, Component> = {
   totp: DevicePhoneMobileIcon
@@ -59,25 +56,10 @@ const onSelectMethod = async (event: MouseEvent, method: MfaMethodResource) => {
     return
   }
   event.preventDefault()
-  if (locked.value) {
+  if (props.skipping) {
     return
   }
   await redirectOrPush(router, method.redirect_url)
-}
-
-const onSkip = async () => {
-  if (props.skipRedirectUrl === undefined || locked.value) {
-    return
-  }
-  isSkipping.value = true
-  emit('skipping', true)
-  let loadingAnotherPage = false
-  try {
-    loadingAnotherPage = await moveOnFrom(router, props.skipRedirectUrl)
-  } finally {
-    isSkipping.value = loadingAnotherPage
-    emit('skipping', loadingAnotherPage)
-  }
 }
 
 /** Put the focus on the card's title. */
@@ -103,7 +85,7 @@ defineExpose({ focusTitle })
       <ul class="flex flex-col gap-3" role="list">
         <li v-for="row in rows" :key="row.method.method">
           <a
-            v-bind="linkAttributes(row.method.redirect_url, locked)"
+            v-bind="linkAttributes(row.method.redirect_url, skipping === true)"
             class="sa-button-focus flex min-h-control w-full items-center gap-3 rounded-md border border-gray-200 px-4 py-3 transition-colors hover:border-primary hover:bg-primary-subtle"
             @click="onSelectMethod($event, row.method)"
           >
@@ -126,11 +108,11 @@ defineExpose({ focusTitle })
       <sa-button
         v-if="isStringNotEmpty(skipRedirectUrl)"
         class="self-center"
-        :disabled="locked"
+        :disabled="skipping"
         :label="t('pages.mfa.skip')"
         type="button"
         variant="text"
-        @click="onSkip"
+        @click="emit('skip')"
       />
     </template>
   </title-content-card>

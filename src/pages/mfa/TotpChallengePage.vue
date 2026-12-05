@@ -3,13 +3,12 @@ import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
 import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
 import { useStepLoad } from '@/utils/StepUtils'
-import { unlessGoingBack, useBack } from '@/utils/BackUtils'
 import { TOTP_CODE_LENGTH, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
@@ -22,7 +21,7 @@ const {
   submitButton: verifyButton,
   busy,
   submitErrorMessage,
-  onSubmit: submit
+  onSubmit
 } = useTotpCodeForm((code) => totpApi.submitChallenge(code), 'flow.mfa.totp.challenge.invalid_code')
 
 // No code is asked for until the server says the session stands on the challenge: one typed off
@@ -30,7 +29,7 @@ const {
 const {
   isLoading,
   errorMessage: fetchErrorMessage,
-  backUrl
+  back
 } = useStepLoad(
   () => totpApi.fetchChallenge(),
   async () => {
@@ -40,17 +39,9 @@ const {
     if (card.value?.isFocusOnTitleOrLost()) {
       codeField.value?.focusFirstEmpty()
     }
-  }
+  },
+  { busy }
 )
-
-const back = useBack({
-  backUrl,
-  busy: () => isLoading.value || busy.value,
-  loadFailed: () => fetchErrorMessage.value !== undefined
-})
-// Nothing in the card can be used while a code is checked or a back is on its way.
-const locked = computed(() => busy.value || back.goingBack)
-const onSubmit = unlessGoingBack(back, submit)
 
 onMounted(() => {
   if (isReachedFromAnotherPage()) {
@@ -82,16 +73,10 @@ onMounted(() => {
               ref="codeField"
               :code-length="TOTP_CODE_LENGTH"
               name="code"
-              :readonly="locked"
+              :readonly="busy"
             />
 
-            <sa-button
-              ref="verifyButton"
-              :disabled="back.goingBack"
-              :submitting="busy"
-              size="large"
-              type="submit"
-            >
+            <sa-button ref="verifyButton" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.totp_challenge.submit') }}
               </template>

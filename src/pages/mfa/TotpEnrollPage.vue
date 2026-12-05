@@ -4,7 +4,7 @@ import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import CommonNumberedStep from '@/components/CommonNumberedStep.vue'
 import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getErrorMessage, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { SaAlert, SaButton, SaDisclosure } from '@sympauthy/design'
@@ -13,7 +13,6 @@ import TotpKey from '@/components/mfa/TotpKey.vue'
 import TotpQrCode from '@/components/mfa/TotpQrCode.vue'
 import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
 import { useStepLoad } from '@/utils/StepUtils'
-import { unlessGoingBack, useBack } from '@/utils/BackUtils'
 import { TOTP_CODE_LENGTH, usePrimaryInputTouch, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
@@ -27,7 +26,7 @@ const {
   isLoading,
   errorMessage: fetchErrorMessage,
   cancelUrl,
-  backUrl
+  back
 } = useStepLoad(
   () => totpApi.fetchEnrollmentData(),
   ({ uri, secret }) => {
@@ -37,7 +36,8 @@ const {
     } else {
       fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
     }
-  }
+  },
+  { busy: () => busy.value }
 )
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
@@ -53,17 +53,8 @@ const {
   submitButton: confirmButton,
   busy,
   submitErrorMessage,
-  onSubmit: submit
+  onSubmit
 } = useTotpCodeForm((code) => totpApi.confirmEnrollment(code), 'flow.mfa.totp.enroll.invalid_code')
-
-const back = useBack({
-  backUrl,
-  busy: () => isLoading.value || busy.value,
-  loadFailed: () => fetchErrorMessage.value !== undefined
-})
-// Nothing in the card can be used while a code is checked or a back is on its way.
-const locked = computed(() => busy.value || back.goingBack)
-const onSubmit = unlessGoingBack(back, submit)
 
 // Read before the layout changes: one that removes the control holding the focus hands it to
 // "Copy", which both layouts keep. The key and the code typed stay as they are.
@@ -146,18 +137,12 @@ onMounted(() => {
                   ref="codeField"
                   :code-length="TOTP_CODE_LENGTH"
                   name="code"
-                  :readonly="locked"
+                  :readonly="busy"
                 />
               </common-numbered-step>
             </ol>
 
-            <sa-button
-              ref="confirmButton"
-              :disabled="back.goingBack"
-              :submitting="busy"
-              size="large"
-              type="submit"
-            >
+            <sa-button ref="confirmButton" :submitting="busy" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.totp_enroll.submit') }}
               </template>

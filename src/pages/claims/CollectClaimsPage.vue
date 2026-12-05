@@ -2,7 +2,7 @@
 import BasePage from '@/components/BasePage.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { injectRequired, redirectOrPush, useSubmission } from '@/utils/VueUtils'
+import { injectRequired, redirectOrReplace, useSubmission } from '@/utils/VueUtils'
 import { object } from 'yup'
 import { useForm } from 'vee-validate'
 import ClaimGroupsInput from '@/components/claim/group/ClaimGroupsInput.vue'
@@ -49,14 +49,11 @@ const { handleSubmit, isSubmitting, values, errors, validateField, setValues, se
     validationSchema
   })
 const { busy, moveOn } = useSubmission(router, isSubmitting)
-
 const back = useBack({
   backUrl,
   busy: () => isLoadingClaims.value || busy.value,
   loadFailed: () => fetchErrorMessage.value !== undefined
 })
-// Nothing in the card can be used while a submission or a back is on its way.
-const locked = computed(() => busy.value || back.goingBack)
 
 // The fields in the order they are drawn, each named as the `id` of its control.
 const fields = computed(() => drawnClaims.value.map((claim) => claim.id))
@@ -102,7 +99,9 @@ const loadClaims = async () => {
       setValues(initialValues, false)
       displayName.start(initialValues[OpenIdClaim.NAME] !== undefined)
     } else if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
+      // The page applies to no step, and takes no place in the browser's history.
+      await redirectOrReplace(router, response.content.redirect_url)
+      return
     }
   } else {
     fetchErrorMessage.value = getErrorMessage(response)
@@ -158,13 +157,13 @@ onMounted(async () => {
           <sa-error-summary ref="summary" :errors="summaryErrors" />
 
           <claim-groups-input
-            :disabled="locked"
+            :disabled="busy"
             :error-messages="serverErrors"
             :hints="hints"
             :sections="sections"
           />
 
-          <sa-button :disabled="back.goingBack" :loading="busy" size="large" type="submit">
+          <sa-button :loading="busy" size="large" type="submit">
             <template v-slot:default>
               {{ t('common.continue') }}
             </template>

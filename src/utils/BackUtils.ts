@@ -11,10 +11,10 @@ import {
 } from 'vue'
 import { useRouter } from 'vue-router'
 import { backApiKey } from '@/client/api/BackApi'
-import { getErrorMessage } from '@/client/ErrorApiResponse'
+import { getErrorMessage, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { markLeft, registerPage } from '@/utils/HistoryUtils'
-import { injectRequired, redirectOrReplace } from '@/utils/VueUtils'
+import { injectRequired, onRestoredFromCache, redirectOrReplace } from '@/utils/VueUtils'
 
 /**
  * The way back of a page, which its card draws as Back where its step offers one.
@@ -36,7 +36,7 @@ export interface Back {
 
 export interface BackOptions {
   /** The `back_url` the page's step carries, once it is loaded. */
-  backUrl: MaybeRefOrGetter<string | undefined>
+  backUrl: MaybeRefOrGetter<string | null | undefined>
   /** Whether another request of the page is on its way, its step load included. */
   busy: MaybeRefOrGetter<boolean>
   /** Whether the page's step could not be loaded. */
@@ -63,7 +63,9 @@ export function useBack(options: BackOptions): Back {
   const leaving = ref(false)
   const errorMessage = ref<string>()
 
-  const offered = computed(() => toValue(options.backUrl) !== undefined)
+  // The schema lets an absent one through as null.
+  const backUrl = computed(() => toValue(options.backUrl) ?? undefined)
+  const offered = computed(() => backUrl.value !== undefined)
   const disabled = computed(() => toValue(options.busy) || leaving.value)
 
   // Another action of the page puts the failure of a back away, as it does its own.
@@ -80,8 +82,8 @@ export function useBack(options: BackOptions): Back {
    * browser's Back sent, should it not be sent or fail.
    */
   async function goBack(restore?: () => void) {
-    const backUrl = toValue(options.backUrl)
-    if (backUrl === undefined || goingBack.value || disabled.value) {
+    const url = backUrl.value
+    if (url === undefined || goingBack.value || disabled.value) {
       restore?.()
       return
     }
@@ -91,7 +93,7 @@ export function useBack(options: BackOptions): Back {
 
     let loadingAnotherPage = false
     try {
-      const response = await backApi.goBack(backUrl)
+      const response = await backApi.goBack(url)
       if (unmounted) {
         return
       }
@@ -103,10 +105,23 @@ export function useBack(options: BackOptions): Back {
         errorMessage.value = getErrorMessage(response)
         restore?.()
       }
+    } catch (error) {
+      // An answer that cannot be read fails as any other, rather than leaving the history elsewhere.
+      console.error('Failed to go back.', error)
+      if (!unmounted) {
+        errorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
+        restore?.()
+      }
     } finally {
       goingBack.value = loadingAnotherPage
     }
   }
+
+  // Left for another document, the page is shown again as it was: nothing is on its way anymore.
+  onRestoredFromCache(() => {
+    goingBack.value = false
+    leaving.value = false
+  })
 
   let unregister: (() => void) | undefined
   onMounted(() => {
@@ -132,21 +147,4 @@ export function useBack(options: BackOptions): Back {
       leaving.value = true
     }
   })
-}
-
-/**
- * Wrap the submit handler of a form whose fields are read-only rather than disabled while the page
- * waits, which Enter still submits: a form submitted while a back is on its way sends nothing.
- */
-export function unlessGoingBack<R>(
-  back: Back,
-  submit: (event?: Event) => R
-): (event?: Event) => R | undefined {
-  return (event) => {
-    if (back.goingBack) {
-      event?.preventDefault()
-      return undefined
-    }
-    return submit(event)
-  }
 }

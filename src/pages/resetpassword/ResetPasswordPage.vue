@@ -19,7 +19,6 @@ import { or } from '@/utils/StringUtils'
 import { notBlankString } from '@/utils/ValidationUtils'
 import { useStepLoad } from '@/utils/StepUtils'
 import { i18n } from '@/i18n'
-import { useBack } from '@/utils/BackUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -74,19 +73,14 @@ const {
   isLoading,
   errorMessage: fetchErrorMessage,
   cancelUrl,
-  backUrl
+  back
 } = useStepLoad(
   () => resetPasswordApi.fetchResetPassword(),
   (step) => {
     identifierClaims.value = step.identifier_claims
-  }
+  },
+  { busy: isSubmitting }
 )
-
-const back = useBack({
-  backUrl,
-  busy: () => isLoading.value || isSubmitting.value,
-  loadFailed: () => fetchErrorMessage.value !== undefined
-})
 </script>
 
 <template>
@@ -109,19 +103,14 @@ const back = useBack({
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
             <common-input
-              :disabled="isSubmitting || back.goingBack"
+              :disabled="isSubmitting"
               :label="loginLabel"
               autocomplete="username"
               name="login"
               type="text"
             />
 
-            <sa-button
-              :disabled="back.goingBack"
-              :submitting="isSubmitting"
-              size="large"
-              type="submit"
-            >
+            <sa-button :submitting="isSubmitting" size="large" type="submit">
               <template v-slot:default>
                 {{ t('pages.reset_password.request.submit') }}
               </template>

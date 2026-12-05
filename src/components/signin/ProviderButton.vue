@@ -15,10 +15,16 @@ const props = withDefaults(
   }
 )
 
+const emit = defineEmits<{
+  // The browser is sent to the provider's page.
+  leaving: []
+}>()
+
 const { t } = useI18n()
 const router = useRouter()
 
 async function onClick() {
+  emit('leaving')
   // The server already appended the flow state to the authorize URL.
   await redirectOrPush(router, props.provider.authorize_url)
 }

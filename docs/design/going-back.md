@@ -33,12 +33,21 @@ where the session stands with no message, since the answer does not say the back
 
 **The page a back lands on takes the place of the one it was pressed on in the browser's history**,
 so that the browser's Back from it never returns to a page the back undid. It takes the focus a page
-takes when the flow moves to it.
+takes when the flow moves to it, and loads its step anew even where it is the page on screen. A page
+whose step does not apply takes no place in the history either: the page the server sends the
+person on to takes its place, so that the browser's Back never returns to a page that would only
+send them on again.
 
 **From the press until the next page arrives, nothing in the card can be used**, and Back shows its
-spinner. *Cancel and return to* stays usable, since a back never completes the session. The other
-way round, Back is drawn disabled while any other request of the page is on its way — a submission,
-a resend, a skip, leaving — so that a back and another request are never sent together.
+spinner. The card's body is made inert, which keeps its controls as they look but takes them out of
+reach of the pointer, the keyboard and Enter in a field. *Cancel and return to* stays usable, since
+a back never completes the session. The other way round, Back is drawn disabled while any other
+request of the page is on its way — a submission, a resend, a skip, a provider's sign-in, leaving —
+so that a back and another request are never sent together.
+
+**A page the browser shows again from its back-forward cache can be used again.** Left for another
+document, by leaving the flow or by a request that moved the person on, it comes back as it was, and
+what was on its way then is not anymore.
 
 **A back that fails shows in an alert at the top of the card, on every page**, and the person stays
 on the page, where Back and the page's own actions can be used again — [the design
@@ -91,20 +100,28 @@ to. It also holds, in memory, the pages of the steps the session has left within
 moving on after a request marks the page left — `moveOnFrom` and `useSubmission` in
 `src/utils/VueUtils.ts` — and arriving at a page forgets it.
 
-**`useBack` in `src/utils/BackUtils.ts` gives a page its way back.** Each page calls it with the
-`back_url` its step answered, whether another of its requests is on its way, and whether its step
-failed to load, and hands what it returns to `BasePage`. `BasePage` provides it to
-`TitleContentCard`, which draws `BackButton` above the title and a failed back at the top of the
-body. The `back_url` itself is read with every step's own fields, in
-`src/client/model/FlowStepResource.ts`, and posted by `src/client/api/BackApi.ts`.
+**`useBack` in `src/utils/BackUtils.ts` gives a page its way back.** `useStepLoad` in
+`src/utils/StepUtils.ts` calls it for every page that loads its step through it, with the page's
+other requests; a page loading its step itself calls it directly. The page hands what it returns to
+`BasePage`, which provides it to `TitleContentCard`: the card draws `BackButton` above the title and
+a failed back at the top of the body, and makes the body inert while a back is on its way. The
+`back_url` itself is read with every step's own fields, in `src/client/model/FlowStepResource.ts`,
+and posted by `src/client/api/BackApi.ts`.
+
+**`src/App.vue` draws each page the router shows anew**, keyed on every navigation, so that a page
+drawn by the same component as the page before, or the page on screen shown again, loads its step.
 
 ## What this document does not settle
 
 **A progress indicator showing where the person is in the flow.** Nothing draws one, and the design
 system has not specified it.
 
-**What the flow does on a page restored from the browser's back-forward cache.** Such a page comes
-back as it was left, and nothing here says whether it reloads its step.
+**Whether a page restored from the browser's back-forward cache reloads its step.** It can be used
+again, and nothing here says whether the step it shows is still the one the session stands on.
+
+**A page that handed the browser to a document that never replaces it**, such as a native app's link
+answered by the server. The page waits for a document that never comes, and holds the browser's Back
+and Forward until it is reloaded.
 
 ---
 
