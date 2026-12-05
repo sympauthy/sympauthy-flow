@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { object, type Schema } from 'yup'
 import {
   injectRequired,
@@ -18,6 +18,7 @@ import CommonField from '@/components/CommonInputField.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import BasePage from '@/components/BasePage.vue'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
+import { useStepLoad } from '@/utils/StepUtils'
 import { useForm } from 'vee-validate'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
 import { useSessionContext } from '@/stores/SessionContextStore'
@@ -38,14 +39,12 @@ const router = useRouter()
 const claimFormService = injectRequired(claimFormServiceKey)
 const signUpApi = injectRequired(signUpApiKey)
 
-const isLoading = ref(true)
 const errorMessage = ref<string>()
 
 const signUpClaims = ref<Array<ClaimConfiguration>>([])
 const passwordEnabled = ref(false)
 const passwordRules = ref<Array<PasswordRule>>([])
 const signInRedirectUrl = ref<string>()
-const cancelUrl = ref<string>()
 
 const { clientName } = storeToRefs(useSessionContext())
 
@@ -116,29 +115,24 @@ async function onSignInClick(event: MouseEvent) {
   await redirectOrPush(router, signInRedirectUrl.value)
 }
 
-onMounted(async () => {
-  const response = await signUpApi.fetchSignUp()
-  if (response instanceof SuccessApiResponse) {
-    // The sign-up step does not apply: the server tells us where to go instead.
-    if (response.content.redirect_url) {
-      await redirectOrPush(router, response.content.redirect_url)
-      return
-    }
+// The sign-up step does not apply where it answers a redirect, as where sign-up is disabled.
+const { isLoading, cancelUrl } = useStepLoad(
+  () => signUpApi.fetchSignUp(),
+  (step) => {
     const identifierClaims = claimFormService.dropLocksWithoutValue(
-      response.content.password?.identifier_claims ?? []
+      step.password?.identifier_claims ?? []
     )
     signUpClaims.value = identifierClaims
     // Not checked yet: the person has filled in nothing.
     setValues(claimFormService.getInitialValues(identifierClaims), false)
-    passwordEnabled.value = response.content.password != null
-    passwordRules.value = getPasswordRules(response.content.password?.password_rules)
-    signInRedirectUrl.value = response.content.sign_in_redirect_url
-    cancelUrl.value = response.content.cancel_url
-    isLoading.value = false
-  } else {
+    passwordEnabled.value = step.password != null
+    passwordRules.value = getPasswordRules(step.password?.password_rules)
+    signInRedirectUrl.value = step.sign_in_redirect_url
+  },
+  async (response) => {
     await router.replace(makeApiErrorRoute(getStateQueryParam(route), response))
   }
-})
+)
 </script>
 
 <template>

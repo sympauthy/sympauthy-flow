@@ -2,7 +2,7 @@
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import CommonInput from '@/components/CommonInputField.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
@@ -17,6 +17,7 @@ import { useResetPassword } from '@/stores/ResetPasswordStore'
 import { getStateQueryParam } from '@/router'
 import { or } from '@/utils/StringUtils'
 import { notBlankString } from '@/utils/ValidationUtils'
+import { useStepLoad } from '@/utils/StepUtils'
 import { i18n } from '@/i18n'
 
 const { t } = useI18n()
@@ -26,8 +27,6 @@ const resetPasswordApi = injectRequired(resetPasswordApiKey)
 const resetPassword = useResetPassword()
 
 const identifierClaims = ref<Array<CollectableClaimResource>>()
-const cancelUrl = ref<string>()
-const fetchErrorMessage = ref<string>()
 const submitErrorMessage = ref<string>()
 
 const loginLabel = computed(() =>
@@ -68,27 +67,24 @@ const onSubmit = handleSubmit(async (values: any) => {
   }
 })
 
-onMounted(async () => {
-  const response = await resetPasswordApi.fetchResetPassword()
-  if (response instanceof SuccessApiResponse) {
-    // The step does not apply, once the person is signed in.
-    if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
-      return
-    }
-    identifierClaims.value = response.content.identifier_claims
-    cancelUrl.value = response.content.cancel_url
-  } else {
-    fetchErrorMessage.value = getErrorMessage(response)
+// The step answers a redirect once the person is signed in.
+const {
+  isLoading,
+  errorMessage: fetchErrorMessage,
+  cancelUrl
+} = useStepLoad(
+  () => resetPasswordApi.fetchResetPassword(),
+  (step) => {
+    identifierClaims.value = step.identifier_claims
   }
-})
+)
 </script>
 
 <template>
   <!-- Asking for a code cannot complete the session: leaving stays available meanwhile. -->
   <base-page :cancel-url="cancelUrl">
     <div class="flex w-full flex-col items-center gap-6">
-      <title-content-card :loading="!identifierClaims" :error="fetchErrorMessage">
+      <title-content-card :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
           {{ t('pages.reset_password.request.title') }}
         </template>

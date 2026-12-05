@@ -3,13 +3,18 @@ import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import { injectRequired } from '@/utils/VueUtils'
 import { totpApiKey } from '@/client/api/TotpApi'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import ValidationCodeField from '@/components/validationcode/ValidationCodeInputField.vue'
+import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
+import { useStepLoad } from '@/utils/StepUtils'
 import { TOTP_CODE_LENGTH, useTotpCodeForm } from '@/utils/TotpUtils'
 
 const { t } = useI18n()
 const totpApi = injectRequired(totpApiKey)
+
+const card = ref<InstanceType<typeof TitleContentCard>>()
 
 const {
   codeField,
@@ -18,12 +23,32 @@ const {
   submitErrorMessage,
   onSubmit
 } = useTotpCodeForm((code) => totpApi.submitChallenge(code), 'flow.mfa.totp.challenge.invalid_code')
+
+// No code is asked for until the server says the session stands on the challenge: one typed off
+// it would be checked by nothing.
+const { isLoading, errorMessage: fetchErrorMessage } = useStepLoad(
+  () => totpApi.fetchChallenge(),
+  async () => {
+    // The page asks for one thing, and opens on it, unless the person put the focus elsewhere
+    // while it loaded.
+    await nextTick()
+    if (card.value?.isFocusOnTitleOrLost()) {
+      codeField.value?.focusFirstEmpty()
+    }
+  }
+)
+
+onMounted(() => {
+  if (isReachedFromAnotherPage()) {
+    card.value?.focusTitle()
+  }
+})
 </script>
 
 <template>
   <base-page>
     <div class="flex justify-center w-full">
-      <title-content-card size="default">
+      <title-content-card ref="card" size="default" :loading="isLoading" :error="fetchErrorMessage">
         <template v-slot:title>
           {{ t('pages.totp_challenge.title') }}
         </template>
@@ -39,10 +64,8 @@ const {
           </p>
 
           <form class="flex flex-col gap-4" @submit="onSubmit">
-            <!-- The page asks for one thing, and opens on it. -->
             <validation-code-field
               ref="codeField"
-              autofocus
               :code-length="TOTP_CODE_LENGTH"
               name="code"
               :readonly="busy"

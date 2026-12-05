@@ -3,6 +3,8 @@ import type { Pinia } from 'pinia'
 import type { InjectionKey } from 'vue'
 import type { TotpEnrollFlowResource } from '@/client/model/TotpEnrollFlowResource'
 import { totpEnrollFlowResourceSchema } from '@/client/model/TotpEnrollFlowResource'
+import type { TotpChallengeFlowResource } from '@/client/model/TotpChallengeFlowResource'
+import { totpChallengeFlowResourceSchema } from '@/client/model/TotpChallengeFlowResource'
 import type { FlowResource } from '@/client/model/FlowResource'
 import { flowResultResourceSchema } from '@/client/model/FlowResource'
 import type { ErrorApiResponse } from '@/client/ErrorApiResponse'
@@ -31,6 +33,16 @@ export class TotpApi extends AbstractApi {
       path: '/api/v1/flow/mfa/totp/enroll',
       body: { code },
       schema: flowResultResourceSchema
+    })
+  }
+
+  async fetchChallenge(): Promise<
+    SuccessApiResponse<TotpChallengeFlowResource> | ErrorApiResponse
+  > {
+    return this.get({
+      authenticated: true,
+      path: '/api/v1/flow/mfa/totp',
+      schema: totpChallengeFlowResourceSchema
     })
   }
 

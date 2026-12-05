@@ -14,7 +14,6 @@ import {
 export type ResetPasswordFlowResource = FlowStepResource & {
   /** Identifier claims: the value of any one of them is the login whose password is reset. */
   identifier_claims?: Array<CollectableClaimResource>
-  redirect_url?: string
 }
 
 export const resetPasswordFlowResourceSchema: JSONSchemaType<ResetPasswordFlowResource> = {
@@ -27,11 +26,7 @@ export const resetPasswordFlowResourceSchema: JSONSchemaType<ResetPasswordFlowRe
       },
       nullable: true
     },
-    ...flowStepResourceProperties,
-    redirect_url: {
-      type: 'string',
-      nullable: true
-    }
+    ...flowStepResourceProperties
   },
   anyOf: [
     {

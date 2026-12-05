@@ -5,7 +5,6 @@ export type FlowErrorResource = FlowStepResource & {
   error_code: string
   details?: string
   description?: string
-  redirect_url?: string
 }
 
 export const flowErrorResourceSchema: JSONSchemaType<FlowErrorResource> = {
@@ -20,10 +19,6 @@ export const flowErrorResourceSchema: JSONSchemaType<FlowErrorResource> = {
       nullable: true
     },
     description: {
-      type: ['string'],
-      nullable: true
-    },
-    redirect_url: {
       type: ['string'],
       nullable: true
     }

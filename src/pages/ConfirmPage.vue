@@ -5,23 +5,22 @@ import { ShieldCheckIcon } from '@heroicons/vue/20/solid'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
 import { confirmApiKey } from '@/client/api/ConfirmApi'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { useSessionContext } from '@/stores/SessionContextStore'
+import { useStepLoad } from '@/utils/StepUtils'
 import { storeToRefs } from 'pinia'
 
 const { t } = useI18n()
 const router = useRouter()
 const confirmApi = injectRequired(confirmApiKey)
 
-const fetchErrorMessage = ref<string | undefined>(undefined)
 const action = ref<string | undefined>(undefined)
 const requiresReauthentication = ref(false)
 const { clientName } = storeToRefs(useSessionContext())
-const cancelUrl = ref<string | undefined>(undefined)
 
 const submitErrorMessage = ref<string | undefined>(undefined)
 const isConfirming = ref(false)
@@ -32,21 +31,14 @@ const actionLabel = computed(() =>
   action.value === undefined ? '' : t(`pages.confirm.actions.${action.value}`, action.value)
 )
 
-onMounted(async () => {
-  const response = await confirmApi.fetchConfirmation()
-  if (response instanceof SuccessApiResponse) {
-    if (response.content.redirect_url !== undefined) {
-      // The end-user is not expected on the confirmation step (already confirmed or no confirmation).
-      await redirectOrPush(router, response.content.redirect_url)
-    } else {
-      action.value = response.content.action
-      requiresReauthentication.value = response.content.requires_reauthentication ?? false
-      cancelUrl.value = response.content.cancel_url
-    }
-  } else {
-    fetchErrorMessage.value = getErrorMessage(response)
+// The step answers a redirect once confirmed, or where the flow asks for no confirmation.
+const { errorMessage: fetchErrorMessage, cancelUrl } = useStepLoad(
+  () => confirmApi.fetchConfirmation(),
+  (step) => {
+    action.value = step.action
+    requiresReauthentication.value = step.requires_reauthentication ?? false
   }
-})
+)
 
 const onConfirm = async () => {
   submitErrorMessage.value = undefined
