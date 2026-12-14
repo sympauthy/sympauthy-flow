@@ -18,6 +18,8 @@ import ValidateClaimsPage from '@/pages/claims/ValidateClaimsPage.vue'
 import MfaSelectionPage from '@/pages/mfa/MfaSelectionPage.vue'
 import TotpChallengePage from '@/pages/mfa/TotpChallengePage.vue'
 import TotpEnrollPage from '@/pages/mfa/TotpEnrollPage.vue'
+import PasskeyChallengePage from '@/pages/mfa/PasskeyChallengePage.vue'
+import PasskeyEnrollPage from '@/pages/mfa/PasskeyEnrollPage.vue'
 import ConfirmPage from '@/pages/ConfirmPage.vue'
 import ResetPasswordPage from '@/pages/resetpassword/ResetPasswordPage.vue'
 import ResetPasswordValidatePage from '@/pages/resetpassword/ResetPasswordValidatePage.vue'
@@ -263,6 +265,22 @@ export function makeRouter(
         path: '/mfa/totp/enroll',
         name: 'TotpEnroll',
         component: TotpEnrollPage,
+        meta: {
+          stateRequired: true
+        }
+      },
+      {
+        path: '/mfa/passkey',
+        name: 'PasskeyChallenge',
+        component: PasskeyChallengePage,
+        meta: {
+          stateRequired: true
+        }
+      },
+      {
+        path: '/mfa/passkey/enroll',
+        name: 'PasskeyEnroll',
+        component: PasskeyEnrollPage,
         meta: {
           stateRequired: true
         }

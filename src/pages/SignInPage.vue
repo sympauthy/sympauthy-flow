@@ -55,6 +55,7 @@ const { back } = useStepLoad(
         v-if="signIn"
         @busy="isSigningIn = $event"
         :password="signIn.password"
+        :passkey="signIn.passkey"
         :providers="signIn.providers ?? []"
         :reset-password-redirect-url="signIn.reset_password_redirect_url"
       />

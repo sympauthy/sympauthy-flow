@@ -42,8 +42,9 @@ send them on again.
 spinner. The card's body is made inert, which keeps its controls as they look but takes them out of
 reach of the pointer, the keyboard and Enter in a field. *Cancel and return to* stays usable, since
 a back never completes the session. The other way round, Back is drawn disabled while any other
-request of the page is on its way — a submission, a resend, a skip, a provider's sign-in, leaving —
-so that a back and another request are never sent together.
+request of the page is on its way — a submission, a resend, a skip, a provider's sign-in, leaving,
+a passkey on its way to the server — and while a prompt a passkey button opened is in front, whose
+answer is sent the moment it comes, so that a back and another request are never sent together.
 
 **A page the browser shows again from its back-forward cache can be used again.** Left for another
 document, by leaving the flow or by a request that moved the person on, it comes back as it was, and
@@ -81,7 +82,8 @@ holds why the flow does not catch it there.
 - **Otherwise it works as on any site.** A page left by a link that told the server nothing —
   sign-in left for sign-up, the method choice left for the method chosen — still applies, and shows
   again.
-- **While a request of the page is on its way, its step load included, both are held.**
+- **While a request of the page is on its way, its step load and a passkey included, both are
+  held**, and so they are while a prompt a passkey button opened is in front.
 
 A jump of several entries from the browser's history list counts as one press. On the error page,
 and on a page whose step could not be loaded, the browser's Back and Forward work as they always

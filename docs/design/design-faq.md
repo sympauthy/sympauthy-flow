@@ -129,6 +129,77 @@ would send a back or not depending on whether the person had used the page. A pa
 browser's Back cannot be told from one closing for a reload or a closed tab, and closing the tab
 would undo a step. [Going back](going-back.md#the-browsers-back-and-forward) holds the decision.
 
+## Passkeys
+
+### Why are the second factors drawn in the server's order?
+
+**Decision:** The methods of a choice of a second factor are drawn in the order the server answers
+them, which today puts the authenticator app before the passkey.
+
+**Options considered:**
+
+- **The passkey first**, as the design's board draws it.
+- **The server's order.**
+
+**Rationale:**
+
+Which methods a person is offered, and in which order, is a decision, and the server takes the
+decisions an operator's own flow would otherwise have to rebuild. Reordering them is the server's,
+in a change of its own there. [Passkeys](passkeys.md#choosing-a-passkey-as-the-second-factor) holds
+the decision.
+
+### Why is a passkey refusal worded as the server words it?
+
+**Decision:** A passkey the server refuses is shown with the message the server answers, whatever
+its code.
+
+**Options considered:**
+
+- **The board's own wording** of the refusals of a sign-in, an enrollment and a challenge.
+- **The server's message**, as every other refusal of the flow is shown.
+
+**Rationale:**
+
+The server words its refusals, so that an operator's own flow does not have to rebuild them, and a
+refusal worded by the flow would say something other than the server for the same failure.
+[Passkeys](passkeys.md#what-the-server-decides) holds the decision.
+
+### Why does the flow not hide the passkey from a browser that cannot use one?
+
+**Decision:** The pages offer a passkey wherever their step carries one, whatever the browser can
+do; a browser that cannot run one fails it when its button is pressed.
+
+**Options considered:**
+
+- **A fallback in the flow**, hiding the sign-in button, and drawing on the enrollment and the
+  challenge a warning and no button, as the enrollment's board draws it: *This browser can't create
+  passkeys. Go back and choose another method.*
+- **Drawing what the step carries.**
+
+**Rationale:**
+
+Which browser is offered a passkey is a decision, and it is the server's, so that no operator's
+own flow has to rebuild it. A page that hid what its step carries would also leave a person on an
+enrollment or a challenge with nothing to press, where the server can send them elsewhere.
+[Passkeys](passkeys.md#what-the-server-decides) holds the decision.
+
+### Why does the flow not convert the passkey options for an older browser?
+
+**Decision:** The options are handed to the browser's own JSON parsing, and the passkey sent as the
+browser serializes it; a browser that cannot do either counts as one that cannot use a passkey.
+
+**Options considered:**
+
+- **Converting the options and the answers in the flow** for the browsers that cannot read and write
+  them in WebAuthn's JSON: Chrome before 129, Firefox before 119, Safari and iOS before 18.4.
+- **Using the browser's own conversion.**
+
+**Rationale:**
+
+The conversion is code that must match the server's spelling byte for byte, kept for browser
+versions about twenty months old or more, and every operator's own flow would need it too.
+[Passkeys](passkeys.md#what-the-server-decides) holds the decision.
+
 ---
 
 ← [How the flow works](index.md)

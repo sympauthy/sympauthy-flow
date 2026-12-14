@@ -20,7 +20,9 @@
       "no_account": "Don't have an account? {0}",
       "sign_up_action": "Sign up",
       "forgotten_password": "Forgot password?",
-      "or": "or"
+      "or": "or",
+      "passkey": "Sign in with a passkey",
+      "passkey_waiting": "Waiting for your passkey..."
     },
     "provider_button": {
       "continue_with": "Continue with {0}"
@@ -205,8 +207,32 @@
           "name": "Authenticator app",
           "enrollment": "Get codes from 1Password, Google Authenticator or a similar app",
           "challenge": "Enter the code your app shows"
+        },
+        "passkey": {
+          "name": "Passkey",
+          "enrollment": "Use your fingerprint, face or screen lock. Also signs you in without a password",
+          "challenge": "Use your fingerprint, face or screen lock"
         }
       }
+    },
+    "passkey_enroll": {
+      "title": "Create a passkey",
+      "description": "Confirm it's you with your fingerprint, face or screen lock, and sign in next time without a password.",
+      "account": "Your device or password manager saves it for {account}. Your fingerprint or face never leaves the device.",
+      "submit": "Create a passkey",
+      "waiting": "Waiting for your device...",
+      "retry": "Try again",
+      "another_device": "Try another device",
+      "closed": "No passkey was created. The prompt was closed or timed out. Try again when you're ready.",
+      "already_registered": "This device already has a passkey for your account. Use another device, or go back and choose another method."
+    },
+    "passkey_challenge": {
+      "title": "Confirm with your passkey",
+      "description": "Use your passkey with your fingerprint, face or screen lock.",
+      "submit": "Use passkey",
+      "waiting": "Waiting for your passkey...",
+      "retry": "Try again",
+      "closed": "No passkey was used. The prompt was closed or timed out. Try again when you're ready."
     },
     "totp_challenge": {
       "title": "Enter your authentication code",
