@@ -166,8 +166,8 @@ refusal worded by the flow would say something other than the server for the sam
 
 ### Why does the flow not hide the passkey from a browser that cannot use one?
 
-**Decision:** The pages offer a passkey wherever their step carries one, whatever the browser can
-do; a browser that cannot run one fails it when its button is pressed.
+**Decision:** The pages offer a passkey wherever their step carries one, and tell the server once
+per session when their browser cannot use one, so that its steps carry none.
 
 **Options considered:**
 
@@ -179,8 +179,9 @@ do; a browser that cannot run one fails it when its button is pressed.
 **Rationale:**
 
 Which browser is offered a passkey is a decision, and it is the server's, so that no operator's
-own flow has to rebuild it. A page that hid what its step carries would also leave a person on an
-enrollment or a challenge with nothing to press, where the server can send them elsewhere.
+own flow has to rebuild it: the pages only say what their browser can do. A page that hid what its
+step carries would also leave a person on an enrollment or a challenge with nothing to press, where
+the server can send them elsewhere.
 [Passkeys](passkeys.md#what-the-server-decides) holds the decision.
 
 ### Why does the flow not convert the passkey options for an older browser?

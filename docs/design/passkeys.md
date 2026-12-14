@@ -17,6 +17,16 @@ FAQ](design-faq.md#why-does-the-flow-not-hide-the-passkey-from-a-browser-that-ca
 the fallback that lost. This is the flow's goal of [drawing what the server
 decides](../index.md#goals).
 
+**The pages tell the server, once per session, when their browser cannot use a passkey**, and the
+server then offers it none: no sign-in options, no `passkey` method, and a session that fails with
+the server's message where the account is left with no second factor it can use there — [its
+design document](https://github.com/sympauthy/sympauthy/blob/main/docs/design/passkeys.md) holds
+what it leaves out. They send `PATCH /api/v1/flow/context` with `{"passkey": false}` as they load
+the session's context, and load no step before both have answered or run out of time. A browser
+that can use a passkey sends nothing, as the server takes one that says nothing to be able to. A
+call that fails or runs out of time is tried again on the next page, and one the server refuses is
+not sent again while the page is loaded; until one goes through, the server offers passkeys.
+
 **The pages hand the options to the browser as the server answers them, and send back what the
 browser answers as it serializes it.** Both are WebAuthn's own JSON, so a page converts nothing, and
 a browser that cannot read or write that JSON counts as one that cannot use a passkey — [the design
@@ -30,8 +40,8 @@ that lost.
 
 ## Signing in before anything is typed
 
-**Where the sign-in step carries `passkey` options, the page offers them twice: a *Sign in with a
-passkey* button, and the browser's own suggestions in the identifier field.** The button leads the
+**Where the sign-in step carries `passkey` options, the page offers a *Sign in with a passkey*
+button, and the browser's own suggestions in the identifier field.** The button leads the
 card, above the providers, as the one way in with nothing typed. The suggestions come from a
 request the page starts as it loads, which the browser answers through the identifier field, so a
 person who goes to type their identifier is offered their passkeys there, and picking one signs in.
@@ -43,8 +53,11 @@ whenever the page is back as it was.** The browser runs one request for a passke
 another way in may move the person on. Pressing the button stops it, and so do sending the password
 form, signing in with a provider and leaving the page, by *Sign up*, *Forgot password?*, Back or
 *Cancel and return to*. A prompt closed, refused or failed, a password sign-in refused, a Back that
-fails and the page shown again from the browser's back-forward cache start it again. When it fails
-or is stopped, the page shows nothing, and the button stays whatever the browser can do.
+fails and the page shown again from the browser's back-forward cache start it again, and so does
+the person closing the prompt of a passkey picked in the suggestions. When it fails or is stopped,
+the page shows nothing, and the button stays whatever the browser can do. A request the browser
+closes as soon as it starts is not started again until the page is busy and back, since it would
+close again as fast as it is started.
 
 **The button opens the browser's prompt only when it is pressed, and the page then waits on the
 passkey.** The waiting state lasts from the press until the server answers. After a pick in the
@@ -133,18 +146,13 @@ the moment the browser answers, and may complete the session.
 
 ## What implements it
 
-**`src/utils/PasskeyUtils.ts` is where a page meets the browser.** Its ceremonies parse the options
-and say why a prompt handed nothing back; `usePasskeyPrompt` holds the waiting state, sends the
-passkey and keeps why the last one went nowhere, for each page to word; `usePasskeySuggestions`
-starts and stops the request behind the sign-in suggestions as the page is idle or not.
+**`src/utils/PasskeyUtils.ts` is where a page meets the browser**: the ceremonies, the waiting state
+and why a passkey went nowhere, the request behind the sign-in suggestions, the step of the
+enrollment and the challenge, and whether the browser can use a passkey at all. The sign-in page
+draws the passkey in `src/components/signin/SignInCard.vue`.
 
-**The pages are `src/components/signin/SignInCard.vue`, `src/pages/mfa/PasskeyEnrollPage.vue` and
-`src/pages/mfa/PasskeyChallengePage.vue`**, reached through the routes in `src/router/index.ts`,
-and the method's row is `src/components/mfa/MfaMethodSelectionCard.vue`.
-
-**`src/client/model/PasskeyOptionsResource.ts` checks only what a page reads or cannot do
-without** — the challenge, and the account an enrollment names — and lets every other member of the
-options through to the browser untouched.
+**`src/services/SessionContextService.ts` tells the server what the browser cannot do**, with its
+load of the session's context.
 
 ## What this document does not settle
 
@@ -154,9 +162,6 @@ challenge. The server has no recovery path for one yet.
 **What the choice of a method says once one is enrolled**, such as *Passkey added to your account*
 and *Add a backup method*. Its step does not say which method was just enrolled, so it is drawn as
 the first optional choice is.
-
-**Telling the server whether the browser can use a passkey.** The pages say nothing of it, and the
-server offers a passkey to every browser they run in.
 
 **Naming the account on the challenge**, which waits for the challenge step to carry it.
 

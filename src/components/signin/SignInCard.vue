@@ -33,8 +33,11 @@ import { backKey } from '@/utils/BackUtils'
 const props = defineProps<{
   providers: Array<ProviderResource>
   password?: PasswordResource
-  /** Options asking the browser for a passkey to sign in with, before anything is typed. */
-  passkey?: PasskeyRequestOptionsResource
+  /**
+   * Options asking the browser for a passkey to sign in with, before anything is typed; the
+   * schema lets an absent one through as null.
+   */
+  passkey?: PasskeyRequestOptionsResource | null
   resetPasswordRedirectUrl?: string
 }>()
 
@@ -111,7 +114,7 @@ usePasskeySuggestions(
 )
 
 async function onPasskeyClick() {
-  if (props.passkey === undefined || busy.value) {
+  if (!props.passkey || busy.value) {
     return
   }
   const options = props.passkey

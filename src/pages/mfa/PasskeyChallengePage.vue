@@ -6,45 +6,30 @@ import { injectRequired } from '@/utils/VueUtils'
 import { passkeyApiKey } from '@/client/api/PasskeyApi'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getErrorMessage, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import type { PasskeyRequestOptionsResource } from '@/client/model/PasskeyOptionsResource'
 import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
-import { useStepLoad } from '@/utils/StepUtils'
-import { getPasskey, usePasskeyPrompt } from '@/utils/PasskeyUtils'
+import { getPasskey, usePasskeyStep } from '@/utils/PasskeyUtils'
 
 const { t } = useI18n()
 const passkeyApi = injectRequired(passkeyApiKey)
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
 
-// Set once the challenge is loaded, which a redirect never is.
-const options = ref<PasskeyRequestOptionsResource>()
-
 const {
+  options,
+  isLoading,
+  fetchErrorMessage,
+  cancelUrl,
+  back,
   submitButton: passkeyButton,
   busy,
   failure,
   errorMessage,
-  press
-} = usePasskeyPrompt((credential) => passkeyApi.submitChallenge(credential))
-
-const {
-  isLoading,
-  errorMessage: fetchErrorMessage,
-  cancelUrl,
-  back
-} = useStepLoad(
+  start
+} = usePasskeyStep(
   () => passkeyApi.fetchChallenge(),
-  ({ passkey }) => {
-    // The schema lets it through as null.
-    if (passkey) {
-      options.value = passkey
-    } else {
-      fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
-    }
-  },
-  { busy }
+  getPasskey,
+  (credential) => passkeyApi.submitChallenge(credential)
 )
 
 // A closed prompt is no failure of the page: the person tries again when they are ready.
@@ -53,15 +38,6 @@ const label = computed(() =>
     ? t('pages.passkey_challenge.retry')
     : t('pages.passkey_challenge.submit')
 )
-
-// The prompt opens on a press only: one opening by itself as the page arrives surprises.
-async function onUse() {
-  if (options.value === undefined) {
-    return
-  }
-  const requestOptions = options.value
-  await press(() => getPasskey(requestOptions))
-}
 
 onMounted(() => {
   if (isReachedFromAnotherPage()) {
@@ -98,7 +74,7 @@ onMounted(() => {
             :loading="busy"
             size="large"
             type="button"
-            @click="onUse"
+            @click="start"
           >
             <template v-slot:loading>
               {{ t('pages.passkey_challenge.waiting') }}

@@ -6,45 +6,30 @@ import { injectRequired } from '@/utils/VueUtils'
 import { passkeyApiKey } from '@/client/api/PasskeyApi'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getErrorMessage, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { SaAlert, SaButton } from '@sympauthy/design'
-import type { PasskeyCreationOptionsResource } from '@/client/model/PasskeyOptionsResource'
 import { isReachedFromAnotherPage } from '@/utils/FocusUtils'
-import { useStepLoad } from '@/utils/StepUtils'
-import { createPasskey, usePasskeyPrompt } from '@/utils/PasskeyUtils'
+import { createPasskey, usePasskeyStep } from '@/utils/PasskeyUtils'
 
 const { t } = useI18n()
 const passkeyApi = injectRequired(passkeyApiKey)
 
 const card = ref<InstanceType<typeof TitleContentCard>>()
 
-// Set once the enrollment is loaded, which a redirect never is.
-const options = ref<PasskeyCreationOptionsResource>()
-
 const {
+  options,
+  isLoading,
+  fetchErrorMessage,
+  cancelUrl,
+  back,
   submitButton: passkeyButton,
   busy,
   failure,
   errorMessage,
-  press
-} = usePasskeyPrompt((credential) => passkeyApi.register(credential))
-
-const {
-  isLoading,
-  errorMessage: fetchErrorMessage,
-  cancelUrl,
-  back
-} = useStepLoad(
+  start
+} = usePasskeyStep(
   () => passkeyApi.fetchEnrollment(),
-  ({ passkey }) => {
-    // The schema lets it through as null.
-    if (passkey) {
-      options.value = passkey
-    } else {
-      fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
-    }
-  },
-  { busy }
+  createPasskey,
+  (credential) => passkeyApi.register(credential)
 )
 
 // What the browser failed with that is no failure of the page: the person tries again.
@@ -69,15 +54,6 @@ const label = computed(() => {
       return t('pages.passkey_enroll.retry')
   }
 })
-
-// The prompt opens on a press only, never as the page loads: Safari creates a passkey from a tap.
-async function onCreate() {
-  if (options.value === undefined) {
-    return
-  }
-  const creationOptions = options.value
-  await press(() => createPasskey(creationOptions))
-}
 
 onMounted(() => {
   if (isReachedFromAnotherPage()) {
@@ -119,7 +95,7 @@ onMounted(() => {
             :loading="busy"
             size="large"
             type="button"
-            @click="onCreate"
+            @click="start"
           >
             <template v-slot:loading>
               {{ t('pages.passkey_enroll.waiting') }}

@@ -50,8 +50,15 @@ export class AbstractApi {
     return this.parseResponseContent(response, options)
   }
 
+  async patch<T>(
+    options: QueryOptions & PostQueryOptions & JsonQueryOptions<T>
+  ): Promise<SuccessApiResponse<T> | ErrorApiResponse> {
+    const response = await this.fetch('patch', options, options)
+    return this.parseResponseContent(response, options)
+  }
+
   private async fetch(
-    method: 'get' | 'put' | 'post' | 'delete',
+    method: 'get' | 'put' | 'post' | 'patch' | 'delete',
     options: QueryOptions,
     postOptions?: PostQueryOptions
   ): Promise<Response | ErrorApiResponse> {
@@ -113,7 +120,8 @@ export class AbstractApi {
     postOptions?: PostQueryOptions
   ): Promise<RequestInit> {
     const init: RequestInit = {
-      method: method,
+      // fetch writes every other method in capitals itself, and sends PATCH as it is given.
+      method: method === 'patch' ? 'PATCH' : method,
       headers: await this.makeHeaders(method, options, postOptions),
       credentials: 'omit'
     }

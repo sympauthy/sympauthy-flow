@@ -1,4 +1,12 @@
-import { type MaybeRefOrGetter, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
+import {
+  type MaybeRefOrGetter,
+  nextTick,
+  onMounted,
+  onScopeDispose,
+  ref,
+  toValue,
+  watch
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import {
@@ -7,12 +15,14 @@ import {
   makeErrorApiResponse
 } from '@/client/ErrorApiResponse'
 import type { FlowResource } from '@/client/model/FlowResource'
+import type { FlowStepResource } from '@/client/model/FlowStepResource'
 import type {
   PasskeyCreationOptionsResource,
   PasskeyRequestOptionsResource
 } from '@/client/model/PasskeyOptionsResource'
 import { useSubmission } from '@/utils/VueUtils'
-import { useSubmitButtonFocus } from '@/utils/FocusUtils'
+import { isFocusLost, useSubmitButtonFocus } from '@/utils/FocusUtils'
+import { useStepLoad } from '@/utils/StepUtils'
 
 /** A passkey as the browser's `toJSON` serializes it, which the server reads as it is. */
 export type PasskeyCredentialJSON = RegistrationResponseJSON | AuthenticationResponseJSON
@@ -28,6 +38,19 @@ export type PasskeyFailure = 'closed' | 'already_registered' | 'stopped' | 'fail
 
 export type PasskeyCeremonyResult =
   { credential: PasskeyCredentialJSON } | { failure: PasskeyFailure }
+
+/**
+ * Return whether the browser can run a passkey as the pages do: read the server's options in
+ * WebAuthn's JSON, and write the passkey it answers in it.
+ */
+export function canUsePasskey(): boolean {
+  return (
+    typeof PublicKeyCredential !== 'undefined' &&
+    typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function' &&
+    typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function' &&
+    typeof PublicKeyCredential.prototype?.toJSON === 'function'
+  )
+}
 
 /**
  * Return why a ceremony failed with [error]. Only a creation can fail for a passkey already on the
@@ -157,18 +180,36 @@ export function usePasskeyPrompt(
     errorMessage.value = undefined
   }
 
-  /** Send [credential]; [pressed] says whether the button was, whose focus a refusal gives back. */
+  /**
+   * Record why the passkey went nowhere, with [message] for a refusal. [pressed] says whether the
+   * button was, whose focus it gives back.
+   */
+  function fail(value: PasskeyPromptFailure, pressed: boolean, message?: string) {
+    failure.value = value
+    errorMessage.value =
+      value === 'failed' ? getErrorMessage(makeErrorApiResponse('api.unknown')) : message
+    if (pressed) {
+      giveFocusBack()
+    }
+  }
+
+  /** Send [credential], and return whether the server took it. */
   async function sendPasskey(credential: PasskeyCredentialJSON, pressed: boolean) {
-    const response = await send(credential)
+    let response: SuccessApiResponse<FlowResource> | ErrorApiResponse
+    try {
+      response = await send(credential)
+    } catch (error) {
+      // An answer the page cannot read, such as a gateway's page sent as JSON.
+      console.error('Failed to send the passkey.', error)
+      fail('failed', pressed)
+      return false
+    }
     if (response instanceof SuccessApiResponse) {
       await moveOn(response.content.redirect_url)
-    } else {
-      failure.value = 'refused'
-      errorMessage.value = getErrorMessage(response)
-      if (pressed) {
-        giveFocusBack()
-      }
+      return true
     }
+    fail('refused', pressed, getErrorMessage(response))
+    return false
   }
 
   /** Open the browser's prompt with [ceremony], as the page's button is pressed. */
@@ -183,28 +224,36 @@ export function usePasskeyPrompt(
       if ('credential' in result) {
         await sendPasskey(result.credential, true)
       } else if (result.failure !== 'stopped') {
-        failure.value = result.failure
-        if (result.failure === 'failed') {
-          errorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
-        }
-        giveFocusBack()
+        fail(result.failure, true)
       }
     } finally {
       waiting.value = false
     }
   })
 
-  /** Send a passkey the browser handed the page with no press: one picked in its suggestions. */
+  /**
+   * Send a passkey the browser handed the page with no press: one picked in its suggestions. The
+   * field it was picked in is disabled while it is on its way, and gets the focus back if it goes
+   * nowhere.
+   */
   async function hand(credential: PasskeyCredentialJSON) {
     if (busy.value) {
       return
     }
+    const field = document.activeElement
     clear()
     waiting.value = true
+    let taken = false
     try {
-      await sendPasskey(credential, false)
+      taken = await sendPasskey(credential, false)
     } finally {
       waiting.value = false
+    }
+    if (!taken && field instanceof HTMLElement && field !== document.body) {
+      await nextTick()
+      if (isFocusLost()) {
+        field.focus()
+      }
     }
   }
 
@@ -212,17 +261,24 @@ export function usePasskeyPrompt(
 }
 
 /**
+ * How long a request behind the suggestions must have run for its closing to be the person's: one
+ * the browser closes at once would close again as fast as it is started.
+ */
+const SUGGESTIONS_CLOSED_BY_PERSON_AFTER_MS = 1000
+
+/**
  * Offer the passkeys the browser holds for the step's [options] in the suggestions of the field
  * whose `autocomplete` names `webauthn`, while the page is drawn and [idle].
  *
  * The browser runs one request for a passkey at a time, so the request is stopped as soon as the
- * page is not idle anymore, before the press that made it so opens a prompt of its own, and started
- * again once the page is back as it was. A passkey picked goes to [onPicked]. A request that fails
- * or is stopped shows nothing, and is not started again until the page is busy and back: one
- * started again on its own failure would fail again, as fast as it can.
+ * page is not idle anymore, before the press that made it so opens a prompt of its own, and as the
+ * page is left; it is started again once the page is back as it was. A passkey picked goes to
+ * [onPicked]. A prompt the person closed starts it again at once. A request that fails, or that the
+ * browser closes as soon as it starts, shows nothing, and is not started again until the page is
+ * busy and back: one started again on its own failure would fail again, as fast as it can.
  */
 export function usePasskeySuggestions(
-  options: MaybeRefOrGetter<PasskeyRequestOptionsResource | undefined>,
+  options: MaybeRefOrGetter<PasskeyRequestOptionsResource | null | undefined>,
   idle: () => boolean,
   onPicked: (credential: PasskeyCredentialJSON) => void
 ) {
@@ -237,6 +293,7 @@ export function usePasskeySuggestions(
   async function start(requestOptions: PasskeyRequestOptionsResource) {
     const current = new AbortController()
     controller = current
+    const startedAt = Date.now()
     const result = await getPasskeyFromSuggestions(requestOptions, current.signal)
     if (controller !== current) {
       return
@@ -244,6 +301,11 @@ export function usePasskeySuggestions(
     controller = undefined
     if ('credential' in result) {
       onPicked(result.credential)
+    } else if (
+      result.failure === 'closed' &&
+      Date.now() - startedAt >= SUGGESTIONS_CLOSED_BY_PERSON_AFTER_MS
+    ) {
+      void start(requestOptions)
     }
   }
 
@@ -252,19 +314,79 @@ export function usePasskeySuggestions(
   onMounted(() => {
     mounted.value = true
   })
-  onUnmounted(() => {
-    mounted.value = false
-  })
+  // As the page is left: its watchers are stopped before it is unmounted, this one included.
+  onScopeDispose(stop)
 
   // Synchronous, so that a press stops the request before it opens a prompt of its own.
   watch(
     () => (mounted.value && idle() ? toValue(options) : undefined),
     (requestOptions) => {
       stop()
-      if (requestOptions !== undefined) {
+      if (requestOptions) {
         void start(requestOptions)
       }
     },
     { flush: 'sync' }
   )
+}
+
+/**
+ * The step of a passkey page, an enrollment or a challenge, which [fetchStep] loads: its options,
+ * which [ceremony] hands the browser as the page's button is pressed, and the passkey it answers,
+ * which [send] sends.
+ *
+ * `options` is set once the step is loaded, which a redirect never is; a step carrying none fails
+ * the load. `start` opens the prompt; the rest is what useStepLoad and usePasskeyPrompt return.
+ */
+export function usePasskeyStep<O, T extends FlowStepResource & { passkey?: O | null }>(
+  fetchStep: () => Promise<SuccessApiResponse<T> | ErrorApiResponse>,
+  ceremony: (options: O) => Promise<PasskeyCeremonyResult>,
+  send: (
+    credential: PasskeyCredentialJSON
+  ) => Promise<SuccessApiResponse<FlowResource> | ErrorApiResponse>
+) {
+  const options = ref<O>()
+
+  const { submitButton, busy, failure, errorMessage, press } = usePasskeyPrompt(send)
+
+  const {
+    isLoading,
+    errorMessage: fetchErrorMessage,
+    cancelUrl,
+    back
+  } = useStepLoad(
+    fetchStep,
+    ({ passkey }) => {
+      // The schema lets it through as null.
+      if (passkey) {
+        options.value = passkey
+      } else {
+        fetchErrorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
+      }
+    },
+    { busy }
+  )
+
+  // The prompt opens on a press only, never as the page loads: Safari creates a passkey from a tap,
+  // and a prompt opening by itself as the page arrives surprises.
+  async function start() {
+    if (options.value === undefined) {
+      return
+    }
+    const stepOptions = options.value as O
+    await press(() => ceremony(stepOptions))
+  }
+
+  return {
+    options,
+    isLoading,
+    fetchErrorMessage,
+    cancelUrl,
+    back,
+    submitButton,
+    busy,
+    failure,
+    errorMessage,
+    start
+  }
 }

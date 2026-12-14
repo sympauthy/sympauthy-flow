@@ -22,6 +22,21 @@ function stubBrowserLanguages(languages: Array<string>) {
   vi.stubGlobal('navigator', { languages, language: languages[0] })
 }
 
+/** Stand for a browser that can use a passkey, or for one that cannot. */
+function stubPasskeyBrowser(capable: boolean) {
+  const toJSON = () => ({})
+  vi.stubGlobal(
+    'PublicKeyCredential',
+    capable
+      ? {
+          parseCreationOptionsFromJSON: () => ({}),
+          parseRequestOptionsFromJSON: () => ({}),
+          prototype: { toJSON }
+        }
+      : undefined
+  )
+}
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -44,6 +59,7 @@ describe('SessionContextService', () => {
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     stubBrowserLanguages(['en'])
+    stubPasskeyBrowser(true)
     // The pages' language is the app's own, shared by every test: each starts from English.
     i18n.global.locale.value = 'en'
     pinia = createPinia()
@@ -224,5 +240,80 @@ describe('SessionContextService', () => {
     await service.load(makeState(SESSION, 1))
 
     expect(useSessionContext(pinia).client).toBeUndefined()
+  })
+
+  describe('in a browser that cannot use a passkey', () => {
+    const isUpdate = (call: unknown[]) => (call[1] as RequestInit).method === 'PATCH'
+
+    beforeEach(() => {
+      stubPasskeyBrowser(false)
+    })
+
+    it('tells the server so, with the state of the session', async () => {
+      fetchMock.mockImplementation(async () => jsonResponse(200, {}))
+      const state = makeState(SESSION, 1)
+
+      await service.load(state)
+
+      const [url, init] = fetchMock.mock.calls.find(isUpdate)!
+      expect(new URL(url).pathname).toBe('/api/v1/flow/context')
+      expect(JSON.parse(init.body)).toEqual({ passkey: false })
+      expect((init.headers as Headers).get('Authorization')).toBe(`State ${state}`)
+    })
+
+    it('tells it once for a session', async () => {
+      fetchMock.mockImplementation(async () => jsonResponse(200, {}))
+
+      await service.load(makeState(SESSION, 1))
+      await service.load(makeState(SESSION, 2))
+
+      expect(fetchMock.mock.calls.filter(isUpdate)).toHaveLength(1)
+    })
+
+    it('waits for the server to hear it before the page is drawn', async () => {
+      let answerUpdate: (response: Response) => void = () => {}
+      fetchMock.mockImplementation((_url: string, init: RequestInit) =>
+        init.method === 'PATCH'
+          ? new Promise<Response>((resolve) => (answerUpdate = resolve))
+          : Promise.resolve(jsonResponse(200, {}))
+      )
+      let loaded = false
+
+      const load = service.load(makeState(SESSION, 1)).then(() => (loaded = true))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(loaded).toBe(false)
+      answerUpdate(jsonResponse(200, {}))
+      await load
+
+      expect(loaded).toBe(true)
+    })
+
+    it('tells it again on the next page where the server failed to hear it', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) =>
+        init.method === 'PATCH'
+          ? jsonResponse(500, { error_code: 'unknown' })
+          : jsonResponse(200, {})
+      )
+
+      await service.load(makeState(SESSION, 1))
+      await service.load(makeState(SESSION, 2))
+
+      expect(fetchMock.mock.calls.filter(isUpdate)).toHaveLength(2)
+    })
+
+    it('does not tell it again where the server refused it', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) =>
+        init.method === 'PATCH'
+          ? jsonResponse(400, { error_code: 'ctrl.flow.not_ongoing' })
+          : jsonResponse(200, {})
+      )
+
+      await expect(service.load(makeState(SESSION, 1))).resolves.toBeUndefined()
+      await service.load(makeState(SESSION, 2))
+
+      expect(fetchMock.mock.calls.filter(isUpdate)).toHaveLength(1)
+    })
   })
 })

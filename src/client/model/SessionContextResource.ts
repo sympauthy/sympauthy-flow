@@ -13,6 +13,8 @@ export type SessionContextResource = {
   client?: ClientReferenceResource
   /** The languages the client asked the pages to be shown in, most preferred first, as it wrote them. */
   ui_locales?: Array<string>
+  /** Whether the browser can use a passkey, as the pages last said it; absent if they said nothing. */
+  passkey?: boolean
 }
 
 export const sessionContextResourceSchema: JSONSchemaType<SessionContextResource> = {
@@ -25,6 +27,10 @@ export const sessionContextResourceSchema: JSONSchemaType<SessionContextResource
     ui_locales: {
       type: 'array',
       items: { type: 'string' },
+      nullable: true
+    },
+    passkey: {
+      type: 'boolean',
       nullable: true
     }
   },
