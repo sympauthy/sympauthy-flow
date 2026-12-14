@@ -29,8 +29,16 @@ that holds of both](standards/docs-standard.md).
 
 ## Goals
 
-- **Draw what the server decides.** The server sequences the flow and says where a person goes
-  next, so a page draws its step and sends what the person entered, and never picks the next one.
+- **Draw what the server decides.** The server decides what a person is offered, and a page draws
+  it as the server answers it: which ways in and which methods are offered, the order of the
+  methods and of the providers, which browser is offered what, where the person goes next, and how
+  the server words its refusal of what was sent. A deployment may replace the flow, and the flow
+  stays simple enough for an operator to build their own: a decision taken here would have to be
+  found, understood and rebuilt in every such flow, or be silently missing from it. The flow keeps
+  how a page lays out what it draws, which of its translations it draws it in, and how it words
+  what it finds before sending anything — a check on what was entered, such as an incomplete date
+  or code, and a prompt of the browser that was closed or failed — since none of these is a
+  decision an operator's flow would have to rebuild to behave the same.
 - **Look like the deployment.** The colours, the logo and the name come from the server under
   `/branding`, so a deployment rebrands its pages without rebuilding them.
 - **Speak the language of the client.** A page is drawn in the first language of the client's

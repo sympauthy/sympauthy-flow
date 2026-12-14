@@ -15,6 +15,7 @@ import { ClaimsValidationApi, claimsValidationApiKey } from '@/client/api/Claims
 import { ErrorApi, errorApiKey } from '@/client/api/ErrorApi'
 import { MfaApi, mfaApiKey } from '@/client/api/MfaApi'
 import { TotpApi, totpApiKey } from '@/client/api/TotpApi'
+import { PasskeyApi, passkeyApiKey } from '@/client/api/PasskeyApi'
 import { ConfirmApi, confirmApiKey } from '@/client/api/ConfirmApi'
 import { ResetPasswordApi, resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { brandKey, getBrandName } from '@/utils/BrandUtils'
@@ -45,6 +46,7 @@ app
   .provide(errorApiKey, new ErrorApi(pinia))
   .provide(mfaApiKey, new MfaApi(pinia))
   .provide(totpApiKey, new TotpApi(pinia))
+  .provide(passkeyApiKey, new PasskeyApi(pinia))
   .provide(confirmApiKey, new ConfirmApi(pinia))
   .provide(resetPasswordApiKey, new ResetPasswordApi(pinia))
   .provide(backApiKey, new BackApi(pinia))

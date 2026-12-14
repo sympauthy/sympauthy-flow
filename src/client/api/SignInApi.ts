@@ -8,6 +8,7 @@ import type { Pinia } from 'pinia'
 import type { InjectionKey } from 'vue'
 import type { ErrorApiResponse } from '@/client/ErrorApiResponse'
 import type { SuccessApiResponse } from '@/client/SuccessApiResponse'
+import type { PasskeyCredentialJSON } from '@/utils/PasskeyUtils'
 
 export class SignInApi extends AbstractApi {
   constructor(pinia: Pinia) {
@@ -39,6 +40,21 @@ export class SignInApi extends AbstractApi {
         login: login,
         password: password
       },
+      schema: flowResultResourceSchema
+    })
+  }
+
+  /**
+   * Sign in with the passkey the browser answered, as its `toJSON` serializes it: the passkey names
+   * the account, so no identifier is sent.
+   */
+  async signInWithPasskey(
+    credential: PasskeyCredentialJSON
+  ): Promise<SuccessApiResponse<FlowResource> | ErrorApiResponse> {
+    return this.post({
+      authenticated: true,
+      path: '/api/v1/flow/sign-in/passkey',
+      body: credential,
       schema: flowResultResourceSchema
     })
   }

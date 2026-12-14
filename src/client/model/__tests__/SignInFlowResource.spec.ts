@@ -26,4 +26,17 @@ describe('signInFlowResourceSchema', () => {
   it('accepts a step without a link leaving the flow', () => {
     expect(validate({ providers: [] })).toBe(true)
   })
+
+  it('accepts the options of a passkey sign-in', () => {
+    expect(
+      validate({
+        providers: [],
+        passkey: { challenge: 'Y2hhbGxlbmdl', rpId: 'example.com', userVerification: 'required' }
+      })
+    ).toBe(true)
+  })
+
+  it('refuses passkey options without a challenge', () => {
+    expect(validate({ providers: [], passkey: { rpId: 'example.com' } })).toBe(false)
+  })
 })

@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { isClickInPlace, linkAttributes, redirectOrPush } from '@/utils/VueUtils'
 import type { MfaMethodResource } from '@/client/model/MfaFlowResource'
 import { isStringNotEmpty } from '@/utils/StringUtils'
+import PasskeyIcon from '@/components/mfa/PasskeyIcon.vue'
 
 interface Props {
   methods: MfaMethodResource[]
@@ -33,7 +34,8 @@ const router = useRouter()
 const card = ref<InstanceType<typeof TitleContentCard>>()
 
 const methodIcons: Record<string, Component> = {
-  totp: DevicePhoneMobileIcon
+  totp: DevicePhoneMobileIcon,
+  passkey: PasskeyIcon
 }
 
 // A method the page does not know is named by its `method`, and says nothing of what it needs.

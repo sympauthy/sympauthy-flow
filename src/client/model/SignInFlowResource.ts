@@ -4,6 +4,10 @@ import type { PasswordResource } from '@/client/model/PasswordResource'
 import { passwordResourceSchema } from '@/client/model/PasswordResource'
 import type { ProviderResource } from '@/client/model/ProviderResource'
 import { providerResourceSchema } from '@/client/model/ProviderResource'
+import {
+  type PasskeyRequestOptionsResource,
+  passkeyRequestOptionsResourceSchema
+} from '@/client/model/PasskeyOptionsResource'
 
 /**
  * Configuration of the sign-in step.
@@ -23,6 +27,11 @@ export interface SignInFlowResource extends FlowStepResource {
   password?: PasswordResource
   /** Third-party providers to offer; null/empty when none. */
   providers?: Array<ProviderResource>
+  /**
+   * Options asking the browser for a passkey to sign in with, before anything is typed; absent when
+   * passkeys are disabled, or when a person re-authenticating holds none.
+   */
+  passkey?: PasskeyRequestOptionsResource
   /** Link to the sign-up step; present iff sign-up is allowed for this attempt. */
   sign_up_redirect_url?: string
   /** Link to the first step resetting a forgotten password; present iff the reset is offered. */
@@ -41,6 +50,10 @@ export const signInFlowResourceSchema: JSONSchemaType<SignInFlowResource> = {
       items: {
         ...providerResourceSchema
       },
+      nullable: true
+    },
+    passkey: {
+      ...passkeyRequestOptionsResourceSchema,
       nullable: true
     },
     sign_up_redirect_url: {

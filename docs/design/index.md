@@ -11,6 +11,9 @@ to change it, and why it was settled that way. The rules a change is held to are
   and the time zone and language pickers.
 - **[Going back](going-back.md)** — Back, drawn where a page's step offers a way back, what it
   locks while a back is on its way, and what the browser's Back and Forward do within a page load.
+- **[Passkeys](passkeys.md)** — signing in with a passkey before anything is typed, choosing one
+  as the second factor, enrolling one and answering a challenge with one, and what a prompt that
+  does not succeed shows.
 - **[Design FAQ](design-faq.md)** — the choices made in designing the flow, the options that lost,
   and why, linked from the document holding each decision.
 

@@ -11,7 +11,7 @@ import {
 } from '@/utils/VueUtils'
 import { object, string } from 'yup'
 import { useForm } from 'vee-validate'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
 import { useRouter } from 'vue-router'
 import CommonInput from '@/components/CommonInputField.vue'
@@ -25,10 +25,19 @@ import type { ProviderResource } from '@/client/model/ProviderResource'
 import { useResetPassword } from '@/stores/ResetPasswordStore'
 import { useSessionContext } from '@/stores/SessionContextStore'
 import { storeToRefs } from 'pinia'
+import type { PasskeyRequestOptionsResource } from '@/client/model/PasskeyOptionsResource'
+import PasskeyIcon from '@/components/mfa/PasskeyIcon.vue'
+import { getPasskey, usePasskeyPrompt, usePasskeySuggestions } from '@/utils/PasskeyUtils'
+import { backKey } from '@/utils/BackUtils'
 
 const props = defineProps<{
   providers: Array<ProviderResource>
   password?: PasswordResource
+  /**
+   * Options asking the browser for a passkey to sign in with, before anything is typed; the
+   * schema lets an absent one through as null.
+   */
+  passkey?: PasskeyRequestOptionsResource | null
   resetPasswordRedirectUrl?: string
 }>()
 
@@ -69,11 +78,57 @@ const isLeavingForProvider = ref(false)
 onRestoredFromCache(() => {
   isLeavingForProvider.value = false
 })
-const busy = computed(() => isSigningIn.value || isLeavingForProvider.value)
+
+const {
+  submitButton: passkeyButton,
+  busy: isSigningInWithPasskey,
+  errorMessage: passkeyError,
+  press: pressPasskey,
+  hand: handPasskey,
+  clear: clearPasskeyError
+} = usePasskeyPrompt((credential) => signInApi.signInWithPasskey(credential))
+
+const busy = computed(
+  () => isSigningIn.value || isSigningInWithPasskey.value || isLeavingForProvider.value
+)
 watch(busy, (value) => emit('busy', value))
 
-const onSubmit = handleSubmit(async (values: any) => {
+// The page's way back, which BasePage provides.
+const back = inject(backKey, undefined)
+
+// Each failure is put away as the person tries a way in again, whichever.
+function clearErrors() {
   submitError.value = undefined
+  clearPasskeyError()
+}
+
+// The identifier field offers the passkeys too, while nothing else is on its way: a Back, or
+// leaving the flow, included.
+usePasskeySuggestions(
+  () => (props.password ? props.passkey : undefined),
+  () => !busy.value && back?.disabled !== true && back?.goingBack !== true,
+  (credential) => {
+    clearErrors()
+    void handPasskey(credential)
+  }
+)
+
+async function onPasskeyClick() {
+  if (!props.passkey || busy.value) {
+    return
+  }
+  const options = props.passkey
+  clearErrors()
+  await pressPasskey(() => getPasskey(options))
+}
+
+function onLeavingForProvider() {
+  clearErrors()
+  isLeavingForProvider.value = true
+}
+
+const onSubmit = handleSubmit(async (values: any) => {
+  clearErrors()
 
   const result = await signInApi.signIn(values.login, values.password)
   if (result instanceof SuccessApiResponse) {
@@ -112,17 +167,40 @@ async function onForgottenPasswordClick(event: MouseEvent) {
       </i18n-t>
     </template>
     <template v-slot:default>
+      <!-- Above the button it is about, rather than in the form it does not concern. -->
+      <sa-alert v-if="passkeyError">
+        {{ passkeyError }}
+      </sa-alert>
+
+      <!-- First: the one way in with nothing typed. -->
+      <sa-button
+        v-if="passkey"
+        ref="passkeyButton"
+        :disabled="isSigningIn || isLeavingForProvider"
+        :icon="PasskeyIcon"
+        :label="t('components.sign_in_card.passkey')"
+        :loading="isSigningInWithPasskey"
+        size="large"
+        type="button"
+        variant="outline"
+        @click="onPasskeyClick"
+      >
+        <template v-slot:loading>
+          {{ t('components.sign_in_card.passkey_waiting') }}
+        </template>
+      </sa-button>
+
       <!-- A provider pressed while a sign-in is on its way would race it. -->
       <provider-button
         v-for="provider of providers"
         :key="provider.id"
         :disabled="busy"
         :provider="provider"
-        @leaving="isLeavingForProvider = true"
+        @leaving="onLeavingForProvider"
       />
 
       <div
-        v-if="providers.length > 0 && password"
+        v-if="(passkey || providers.length > 0) && password"
         class="flow-small flex items-center gap-3 text-gray-500"
       >
         <span class="h-px flex-1 bg-gray-200"></span>
@@ -139,7 +217,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         <common-input
           :disabled="busy"
           :label="loginLabel"
-          autocomplete="username"
+          :autocomplete="passkey ? 'username webauthn' : 'username'"
           name="login"
           type="text"
         />
@@ -154,7 +232,7 @@ async function onForgottenPasswordClick(event: MouseEvent) {
         />
 
         <sa-button
-          :disabled="isLeavingForProvider"
+          :disabled="isSigningInWithPasskey || isLeavingForProvider"
           :loading="isSigningIn"
           size="large"
           type="submit"
