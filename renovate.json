@@ -13,9 +13,9 @@
       "automerge": true
     },
     {
-      "description": "@types/node follows the Node.js major in .nvmrc: bump its major together with .nvmrc.",
-      "matchPackageNames": ["@types/node"],
-      "matchUpdateTypes": ["major"],
+      "description": "@types/node and @tsconfig/nodeXX follow the Node.js major in .nvmrc: bump them together with .nvmrc.",
+      "matchPackageNames": ["@types/node", "/^@tsconfig/node\\d+$/"],
+      "matchUpdateTypes": ["major", "replacement"],
       "enabled": false
     }
   ]
