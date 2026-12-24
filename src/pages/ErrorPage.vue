@@ -7,7 +7,9 @@ import { SaAlert, SaButton } from '@sympauthy/design'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
 import TechnicalDetails from '@/components/error/TechnicalDetails.vue'
 import { errorApiKey } from '@/client/api/ErrorApi'
-import { injectRequired, redirectOrPush } from '@/utils/VueUtils'
+import { injectRequired } from '@/utils/VueUtils'
+import { followStepRedirect } from '@/utils/StepUtils'
+import { isStringNotEmpty } from '@/utils/StringUtils'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { useSessionContext } from '@/stores/SessionContextStore'
 import { useServerClock } from '@/stores/ServerClockStore'
@@ -81,6 +83,7 @@ function makeMissingStateCard(): ErrorCard {
   return { missingState: true, reason: makeErrorReason(MISSING_STATE_ERROR_CODE) }
 }
 
+/** Undefined once the person is sent to the step the session stands on. */
 async function fetchErrorCard(state: string): Promise<ErrorCard | undefined> {
   const sessionId = getSessionId(state)
   let response: Awaited<ReturnType<typeof errorApi.getError>>
@@ -92,15 +95,16 @@ async function fetchErrorCard(state: string): Promise<ErrorCard | undefined> {
     return { missingState: false, reason: makeErrorReason('api.unknown'), sessionId }
   }
   if (response instanceof SuccessApiResponse) {
-    if (response.content.redirect_url !== undefined) {
-      await redirectOrPush(router, response.content.redirect_url)
+    if (await followStepRedirect(router, response.content)) {
       return undefined
     }
     const { error_code, details, description, cancel_url } = response.content
     return {
       missingState: false,
-      // The schema has an answer without a redirect_url carry an error_code.
-      reason: makeErrorReason(error_code!, details, description),
+      // A null code, which the schema lets through as it does every absent field, names no failure.
+      reason: isStringNotEmpty(error_code)
+        ? makeErrorReason(error_code, details, description)
+        : makeErrorReason('api.unknown'),
       cancelUrl: cancel_url,
       sessionId
     }
@@ -138,6 +142,10 @@ onMounted(async () => {
   } else {
     const state = getStateQueryParam(route)
     card.value = state === undefined ? makeMissingStateCard() : await fetchErrorCard(state)
+  }
+  // The session has not failed: the page stays loading until the person is on its step.
+  if (card.value === undefined) {
+    return
   }
   shownAt.value = serverClock.now()
   isLoading.value = false

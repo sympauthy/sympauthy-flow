@@ -1,5 +1,5 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, ref, toValue } from 'vue'
-import { useRouter } from 'vue-router'
+import { type Router, useRouter } from 'vue-router'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { type ErrorApiResponse, getErrorMessage } from '@/client/ErrorApiResponse'
 import type { FlowStepResource } from '@/client/model/FlowStepResource'
@@ -11,6 +11,21 @@ export interface StepLoadOptions {
   onError?: (response: ErrorApiResponse) => void | Promise<void>
   /** Whether another request of the page is on its way, during which Back is drawn disabled. */
   busy?: MaybeRefOrGetter<boolean>
+}
+
+/**
+ * Send the person to the step the session stands on, where [step] answers a `redirect_url`, in the
+ * page's place in the browser's history: the page applies to no step, and the browser's Back would
+ * only send the person on again.
+ *
+ * Return whether the step answered one, the page then staying loading until the person is sent.
+ */
+export async function followStepRedirect(router: Router, step: FlowStepResource): Promise<boolean> {
+  if (step.redirect_url === undefined) {
+    return false
+  }
+  await redirectOrReplace(router, step.redirect_url)
+  return true
 }
 
 /**
@@ -55,9 +70,7 @@ export function useStepLoad<T extends FlowStepResource>(
       return
     }
     if (response instanceof SuccessApiResponse) {
-      // The page applies to no step: the browser's Back would only send the person on again.
-      if (response.content.redirect_url !== undefined) {
-        await redirectOrReplace(router, response.content.redirect_url)
+      if (await followStepRedirect(router, response.content)) {
         return
       }
       cancelUrl.value = response.content.cancel_url
