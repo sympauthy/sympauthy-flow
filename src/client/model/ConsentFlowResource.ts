@@ -16,6 +16,10 @@ export const consentFlowResourceSchema: JSONSchemaType<ConsentFlowResource> = {
     },
     ...flowStepResourceProperties
   },
-  anyOf: [{ required: ['redirect_url'] }, { required: ['scopes'] }],
+  // Without a redirect, a list to consent to: a page asking about nothing would accept nothing.
+  anyOf: [
+    { required: ['redirect_url'] },
+    { required: ['scopes'], properties: { scopes: { type: 'array', minItems: 1 } } }
+  ],
   additionalProperties: true
 }

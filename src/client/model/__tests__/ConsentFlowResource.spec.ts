@@ -22,6 +22,11 @@ describe('consentFlowResourceSchema', () => {
     expect(validate({ cancel_url: 'https://auth.example.com/api/v1/flow/cancel' })).toBe(false)
   })
 
+  it('refuses an empty list of scopes without a redirect', () => {
+    expect(validate({ scopes: [] })).toBe(false)
+    expect(validate({ scopes: null })).toBe(false)
+  })
+
   it('refuses a scope that is not a code', () => {
     expect(validate({ scopes: [42] })).toBe(false)
   })

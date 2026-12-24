@@ -159,6 +159,89 @@ describe('useStepLoad', () => {
     expect(load.errorMessage.value).toBe('The session expired.')
   })
 
+  it('puts away a failed load once the step loads again', async () => {
+    const answers = [
+      new ErrorApiResponse('api.unknown', 'details', 'Something went wrong.'),
+      new SuccessApiResponse<Step>({ login: 'alice' })
+    ]
+    const onLoaded = vi.fn()
+    const load = useStepLoad(() => Promise.resolve(answers.shift()!), onLoaded)
+    const backOptions = vi.mocked(useBack).mock.calls[0]![0] as BackOptions
+    await mounted()
+    expect(load.errorMessage.value).toBe('Something went wrong.')
+
+    await load.reload()
+
+    expect(load.errorMessage.value).toBeUndefined()
+    expect(toValue(backOptions.loadFailed)).toBe(false)
+    expect(onLoaded).toHaveBeenCalledExactlyOnceWith({ login: 'alice' })
+  })
+
+  it('holds Back while the step loads again', async () => {
+    let answer: (response: SuccessApiResponse<Step>) => void = () => {}
+    const answers = [
+      Promise.resolve(new SuccessApiResponse<Step>({ login: 'alice' })),
+      new Promise<SuccessApiResponse<Step>>((resolve) => (answer = resolve))
+    ]
+    const load = useStepLoad(() => answers.shift()!, vi.fn())
+    const backOptions = vi.mocked(useBack).mock.calls[0]![0] as BackOptions
+    await mounted()
+
+    const reloading = load.reload()
+    expect(toValue(backOptions.busy)).toBe(true)
+    expect(load.isLoading.value).toBe(false)
+
+    answer(new SuccessApiResponse<Step>({ login: 'bob' }))
+    await reloading
+    expect(toValue(backOptions.busy)).toBe(false)
+  })
+
+  it('does nothing once the page is left while the step loads again', async () => {
+    let answer: (response: SuccessApiResponse<Step>) => void = () => {}
+    const answers = [
+      Promise.resolve(new SuccessApiResponse<Step>({ login: 'alice' })),
+      new Promise<SuccessApiResponse<Step>>((resolve) => (answer = resolve))
+    ]
+    const onLoaded = vi.fn()
+    const load = useStepLoad(() => answers.shift()!, onLoaded)
+    await mounted()
+
+    const reloading = load.reload()
+    unmounted()
+    answer(new SuccessApiResponse<Step>({ redirect_url: 'https://auth.example.com/claims' }))
+
+    expect(await reloading).toBe(true)
+    expect(replace).not.toHaveBeenCalled()
+    expect(onLoaded).toHaveBeenCalledOnce()
+  })
+
+  it("leaves the flow through the step's cancel_url, holding Back", async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('document', { location: { origin: 'https://auth.example.com', assign } })
+    const load = setUp(
+      new SuccessApiResponse<Step>({ cancel_url: 'https://auth.example.com/api/v1/flow/cancel' })
+    )
+    await mounted()
+
+    load.cancel()
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith('https://auth.example.com/api/v1/flow/cancel')
+    expect(load.isCancelling.value).toBe(true)
+    expect(toValue(load.backOptions.busy)).toBe(true)
+  })
+
+  it('leaves nothing where the step carries no cancel_url', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('document', { location: { origin: 'https://auth.example.com', assign } })
+    const load = setUp(new SuccessApiResponse<Step>({ login: 'alice' }))
+    await mounted()
+
+    load.cancel()
+
+    expect(assign).not.toHaveBeenCalled()
+    expect(load.isCancelling.value).toBe(false)
+  })
+
   it('gives the page the way back its step answers', async () => {
     const load = setUp(
       new SuccessApiResponse({ back_url: 'https://auth.example.com/api/v1/flow/back?page=claims' })

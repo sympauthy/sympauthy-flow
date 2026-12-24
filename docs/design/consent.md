@@ -28,7 +28,7 @@ is the flow's: the design system does not describe it, since it is specific to t
 FAQ](design-faq.md#why-is-the-consent-not-drawn-with-confirmrequest) holds the shape that lost.
 
 **The card reads *Allow access*, then a box naming the client, the list, a line saying what
-declining does, and the two answers.** The client is named from the session's context, as on every
+declining does, and the answers.** The client is named from the session's context, as on every
 page; where the context names none, the box and the line say *An application* and *the
 application*, and never the client's id. The rows of the list are read, not ticked: the answer
 covers every one of them.
@@ -55,7 +55,7 @@ wording that lost.
 **A scope the flow does not translate is listed as its code**, in a monospace face, with a key icon
 and no line. Such a scope is one a deployment defines, and the flow does not guess what it means;
 the server leaves the wording of a deployment's scopes to a later feature, and the confirm page
-shows an action it does not translate as its code in the same way.
+too shows an action it does not translate as its code.
 
 ## What the answers do
 
@@ -75,7 +75,7 @@ the card, since its own answer already says the same.
 ### A refused acceptance
 
 **A refused acceptance shows the server's message at the top of the card, and the person stays on
-the page** with both answers and Back usable. The server words its refusals, so that the flow does
+the page** with every answer and Back usable. The server words its refusals, so that the flow does
 not say something other than the server for the same failure — [the design
 FAQ](design-faq.md#why-is-a-refused-consent-worded-as-the-server-words-it) holds the wording that
 lost. Where the list stays as it was, *Yes, allow* takes the focus back where it held it when
@@ -94,8 +94,10 @@ alone, and the focus on the title.
 
 **`src/pages/ConsentPage.vue` is the page, and `src/components/consent/ConsentScopeList.vue` the
 list.** The list holds which scope codes the flow translates and the icon of each; their words are
-`pages.consent.scopes` in `src/locales/`. The page loads its step through `useStepLoad` in
-`src/utils/StepUtils.ts`, whose `reload` loads it again after a refusal saying the scopes changed.
+`pages.consent.scopes` in `src/locales/`. The box naming the client is
+`src/components/card/RequestBox.vue`, which the confirm page draws its request with too. The page
+loads its step through `useStepLoad` in `src/utils/StepUtils.ts`, whose `reload` loads it again
+after a refusal saying the scopes changed, and whose `cancel` leaves the flow.
 
 **`src/client/api/ConsentApi.ts` reads and accepts the step, and
 `src/client/model/ConsentFlowResource.ts` is the schema the step is checked against.** The API names

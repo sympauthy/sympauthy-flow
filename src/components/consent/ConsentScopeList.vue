@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+<script lang="ts">
 import {
   DevicePhoneMobileIcon,
   EnvelopeIcon,
@@ -6,17 +6,12 @@ import {
   MapPinIcon,
   UserIcon
 } from '@heroicons/vue/24/outline'
-import { type Component, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import type { Component } from 'vue'
 
-interface Props {
+export interface Props {
   /** The codes of the scopes the step asks about, listed in the order given. */
   scopes: string[]
 }
-
-const props = defineProps<Props>()
-
-const { t } = useI18n()
 
 // The scopes OpenID Connect defines that a person consents to, each worded by the claims it requests.
 // A Map, so that a code such as `constructor` is not found on an object's prototype.
@@ -26,6 +21,15 @@ const knownScopeIcons = new Map<string, Component>([
   ['address', MapPinIcon],
   ['phone', DevicePhoneMobileIcon]
 ])
+</script>
+
+<script lang="ts" setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 // A code the flow does not translate, such as one a deployment defines, is shown as itself: the flow
 // does not guess what it means.
@@ -58,7 +62,7 @@ const rows = computed(() =>
         <span class="font-semibold text-gray-900">{{ row.name }}</span>
         <span class="flow-small text-gray-500">{{ row.description }}</span>
       </span>
-      <span v-else class="font-mono text-[15px] break-all text-gray-900">{{ row.code }}</span>
+      <span v-else class="font-mono text-sm break-all text-gray-900">{{ row.code }}</span>
     </li>
   </ul>
 </template>
