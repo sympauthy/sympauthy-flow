@@ -157,9 +157,9 @@ describe('useBack', () => {
     expect(redirectOrReplace).not.toHaveBeenCalled()
   })
 
-  it('fails a back whose answer cannot be read as any other', async () => {
+  it('fails a back whose request throws as any other', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    goBack.mockRejectedValue(new SyntaxError('Unexpected token'))
+    goBack.mockRejectedValue(new Error('Failed.'))
     const { back, page } = mount()
     const restore = vi.fn()
 

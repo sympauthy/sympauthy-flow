@@ -199,7 +199,7 @@ export function usePasskeyPrompt(
     try {
       response = await send(credential)
     } catch (error) {
-      // An answer the page cannot read, such as a gateway's page sent as JSON.
+      // Whatever the client throws rather than answers as an error.
       console.error('Failed to send the passkey.', error)
       fail('failed', pressed)
       return false

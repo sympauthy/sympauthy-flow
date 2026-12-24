@@ -178,7 +178,10 @@ export class AbstractApi {
       return contentTypeCheckResult
     }
 
-    const content = await response.json()
+    const content = await this.readJson(response, options)
+    if (content instanceof ErrorApiResponse) {
+      return content
+    }
     if (options.schema) {
       const validate = this.ajv.compile(options.schema)
       if (!validate(content)) {
@@ -191,7 +194,7 @@ export class AbstractApi {
         return makeErrorApiResponse('api.unknown')
       }
     }
-    return new SuccessApiResponse(content)
+    return new SuccessApiResponse(content as T)
   }
 
   async checkResponseOk(
@@ -213,7 +216,7 @@ export class AbstractApi {
       console.error(
         `Server responded with unexpected content-type ${contentType} while fetching path ${options.path}.`
       )
-      return makeErrorApiResponse('api.unknown')
+      return this.makeUnknownError(response)
     }
   }
 
@@ -227,11 +230,41 @@ export class AbstractApi {
       return checkContentTypeResult
     }
 
-    const content = await response.json()
+    const content = await this.readJson(response, options)
+    if (content instanceof ErrorApiResponse) {
+      return content
+    }
     console.error(
       `Server responded with status ${response.status} while fetching path ${options.path}: ${JSON.stringify(content)}`
     )
     return this.convertResponseToError(content, response)
+  }
+
+  /**
+   * Read the body of [response] as JSON, or answer an error where it cannot be read: a body that is
+   * not JSON, such as a gateway's page sent as JSON, or one cut short by the request's timeout.
+   */
+  private async readJson(response: Response, options: QueryOptions): Promise<unknown> {
+    try {
+      return await response.json()
+    } catch (error) {
+      console.error(
+        `Server responded with status ${response.status} and a body that cannot be read as JSON while fetching path ${options.path}.`,
+        error
+      )
+      return this.makeUnknownError(response)
+    }
+  }
+
+  /** Return the unknown error, with the [response] it was answered for. */
+  private makeUnknownError(response: Response): ErrorApiResponse {
+    return new ErrorApiResponse(
+      'api.unknown',
+      translateMessage('api.unknown'),
+      undefined,
+      undefined,
+      response
+    )
   }
 
   private convertResponseToError(content: any, response: Response): ErrorApiResponse {
@@ -245,13 +278,7 @@ export class AbstractApi {
         response
       )
     } else {
-      return new ErrorApiResponse(
-        'api.unknown',
-        translateMessage('api.unknown'),
-        undefined,
-        undefined,
-        response
-      )
+      return this.makeUnknownError(response)
     }
   }
 }

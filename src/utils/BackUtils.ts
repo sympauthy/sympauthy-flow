@@ -106,7 +106,8 @@ export function useBack(options: BackOptions): Back {
         restore?.()
       }
     } catch (error) {
-      // An answer that cannot be read fails as any other, rather than leaving the history elsewhere.
+      // Whatever throws rather than answers as an error fails as any other, rather than leaving the
+      // history elsewhere.
       console.error('Failed to go back.', error)
       if (!unmounted) {
         errorMessage.value = getErrorMessage(makeErrorApiResponse('api.unknown'))
