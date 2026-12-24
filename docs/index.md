@@ -1,9 +1,9 @@
 # SympAuthy flow — documentation
 
 The SympAuthy flow is the set of pages a person signs in through: signing in and signing up, the
-claims a client asks for and the codes that validate them, a forgotten password, and a second
-factor. It is the default front end of the interactive flow the [SympAuthy
-server](https://github.com/sympauthy/sympauthy) serves, and a deployment may replace it.
+claims a client asks for and the codes that validate them, a forgotten password, a second factor,
+and the consent a client asks for. It is the default front end of the interactive flow the
+[SympAuthy server](https://github.com/sympauthy/sympauthy) serves, and a deployment may replace it.
 
 It is a Vue 3 single-page application written in TypeScript, drawn with the components of
 [`@sympauthy/design`](https://sympauthy.github.io/sympauthy-design/flow) and talking to the server

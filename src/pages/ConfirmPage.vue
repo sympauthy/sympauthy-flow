@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import BasePage from '@/components/BasePage.vue'
 import TitleContentCard from '@/components/card/TitleContentCard.vue'
-import { ShieldCheckIcon } from '@heroicons/vue/20/solid'
+import RequestBox from '@/components/card/RequestBox.vue'
 import { SaAlert, SaButton } from '@sympauthy/design'
 import { injectRequired, moveOnFrom, onRestoredFromCache } from '@/utils/VueUtils'
 import { confirmApiKey } from '@/client/api/ConfirmApi'
@@ -10,9 +10,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { getErrorMessage } from '@/client/ErrorApiResponse'
-import { useSessionContext } from '@/stores/SessionContextStore'
 import { useStepLoad } from '@/utils/StepUtils'
-import { storeToRefs } from 'pinia'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -20,16 +18,13 @@ const confirmApi = injectRequired(confirmApiKey)
 
 const action = ref<string | undefined>(undefined)
 const requiresReauthentication = ref(false)
-const { clientName } = storeToRefs(useSessionContext())
 
 const submitErrorMessage = ref<string | undefined>(undefined)
 const isConfirming = ref(false)
-const isCancelling = ref(false)
-// Both hand the browser to another document: the page shown again from the back-forward cache sends
+// It hands the browser to another document: the page shown again from the back-forward cache sends
 // nothing.
 onRestoredFromCache(() => {
   isConfirming.value = false
-  isCancelling.value = false
 })
 
 // The action code is machine-readable (e.g. enroll_mfa); resolve a human label, falling back to the raw code.
@@ -42,14 +37,16 @@ const actionLabel = computed(() =>
 const {
   errorMessage: fetchErrorMessage,
   cancelUrl,
-  back
+  back,
+  cancel: onCancel,
+  isCancelling
 } = useStepLoad(
   () => confirmApi.fetchConfirmation(),
   (step) => {
     action.value = step.action
     requiresReauthentication.value = step.requires_reauthentication ?? false
   },
-  { busy: () => isConfirming.value || isCancelling.value }
+  { busy: isConfirming }
 )
 
 const onConfirm = async () => {
@@ -63,14 +60,6 @@ const onConfirm = async () => {
     submitErrorMessage.value = getErrorMessage(response)
     isConfirming.value = false
   }
-}
-
-// The server ends the session and redirects the browser itself, so the link is always followed as a
-// full navigation: redirectOrPush would hand it to the router when the API shares the app's base URL.
-const onCancel = () => {
-  if (cancelUrl.value === undefined) return
-  isCancelling.value = true
-  document.location.assign(cancelUrl.value)
 }
 </script>
 
@@ -87,18 +76,11 @@ const onCancel = () => {
             {{ submitErrorMessage }}
           </sa-alert>
 
-          <div
-            class="flex items-start gap-3 rounded-md bg-primary-subtle p-3 text-on-primary-subtle"
-          >
-            <ShieldCheckIcon class="mt-0.5 size-5 shrink-0" />
-            <i18n-t v-if="clientName" keypath="pages.confirm.request" tag="p">
-              <template v-slot:client>
-                <strong class="font-semibold">{{ clientName }}</strong>
-              </template>
-              <template v-slot:action>{{ actionLabel }}</template>
-            </i18n-t>
-            <p v-else>{{ t('pages.confirm.request_no_client', { action: actionLabel }) }}</p>
-          </div>
+          <request-box
+            keypath="pages.confirm.request"
+            no-client-keypath="pages.confirm.request_no_client"
+            :values="{ action: actionLabel }"
+          />
 
           <p v-if="requiresReauthentication" class="flow-small text-gray-700">
             {{ t('pages.confirm.reauthentication_notice') }}

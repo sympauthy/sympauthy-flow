@@ -21,6 +21,7 @@ import TotpEnrollPage from '@/pages/mfa/TotpEnrollPage.vue'
 import PasskeyChallengePage from '@/pages/mfa/PasskeyChallengePage.vue'
 import PasskeyEnrollPage from '@/pages/mfa/PasskeyEnrollPage.vue'
 import ConfirmPage from '@/pages/ConfirmPage.vue'
+import ConsentPage from '@/pages/ConsentPage.vue'
 import ResetPasswordPage from '@/pages/resetpassword/ResetPasswordPage.vue'
 import ResetPasswordValidatePage from '@/pages/resetpassword/ResetPasswordValidatePage.vue'
 import ResetPasswordChoosePage from '@/pages/resetpassword/ResetPasswordChoosePage.vue'
@@ -173,6 +174,14 @@ export function makeRouter(
         path: '/confirm',
         name: 'Confirm',
         component: ConfirmPage,
+        meta: {
+          stateRequired: true
+        }
+      },
+      {
+        path: '/consent',
+        name: 'Consent',
+        component: ConsentPage,
         meta: {
           stateRequired: true
         }

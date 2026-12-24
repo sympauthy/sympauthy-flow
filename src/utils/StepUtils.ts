@@ -3,7 +3,7 @@ import { type Router, useRouter } from 'vue-router'
 import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { type ErrorApiResponse, getErrorMessage } from '@/client/ErrorApiResponse'
 import type { FlowStepResource } from '@/client/model/FlowStepResource'
-import { redirectOrReplace } from '@/utils/VueUtils'
+import { onRestoredFromCache, redirectOrReplace } from '@/utils/VueUtils'
 import { useBack } from '@/utils/BackUtils'
 
 export interface StepLoadOptions {
@@ -39,7 +39,12 @@ export async function followStepRedirect(router: Router, step: FlowStepResource)
  * step answering later moves nobody on.
  *
  * `cancelUrl` is the link leaving the flow the step answers, and `back` the page's way back, from
- * the `back_url` it answers.
+ * the `back_url` it answers. `reload` loads the step again the same way, the page keeping what it
+ * draws until the step answers, and Back held meanwhile; it returns whether the person is sent
+ * elsewhere or the page was left meanwhile.
+ *
+ * `cancel` leaves the flow through `cancelUrl`, as an answer of the page declining its step does,
+ * and `isCancelling` is set from then on, Back held with it.
  */
 export function useStepLoad<T extends FlowStepResource>(
   fetchStep: () => Promise<SuccessApiResponse<T> | ErrorApiResponse>,
@@ -49,13 +54,16 @@ export function useStepLoad<T extends FlowStepResource>(
   const router = useRouter()
 
   const isLoading = ref(true)
+  const isReloading = ref(false)
+  const isCancelling = ref(false)
   const errorMessage = ref<string>()
   const cancelUrl = ref<string>()
   const backUrl = ref<string>()
 
   const back = useBack({
     backUrl,
-    busy: () => isLoading.value || toValue(options.busy) === true,
+    busy: () =>
+      isLoading.value || isReloading.value || isCancelling.value || toValue(options.busy) === true,
     loadFailed: () => errorMessage.value !== undefined
   })
 
@@ -64,17 +72,19 @@ export function useStepLoad<T extends FlowStepResource>(
     unmounted = true
   })
 
-  onMounted(async () => {
+  async function load(): Promise<boolean> {
     const response = await fetchStep()
     if (unmounted) {
-      return
+      return true
     }
     if (response instanceof SuccessApiResponse) {
       if (await followStepRedirect(router, response.content)) {
-        return
+        return true
       }
       cancelUrl.value = response.content.cancel_url
       backUrl.value = response.content.back_url
+      // Kept until the step answers, so that a reload does not blank a failed load meanwhile.
+      errorMessage.value = undefined
       isLoading.value = false
       await onLoaded(response.content)
     } else if (options.onError !== undefined) {
@@ -82,7 +92,37 @@ export function useStepLoad<T extends FlowStepResource>(
     } else {
       errorMessage.value = getErrorMessage(response)
     }
+    return false
+  }
+
+  async function reload(): Promise<boolean> {
+    isReloading.value = true
+    try {
+      return await load()
+    } finally {
+      isReloading.value = false
+    }
+  }
+
+  // The server ends the session and redirects the browser itself, so the link is always followed as
+  // a full navigation: redirectOrPush would hand it to the router when the API shares the app's base
+  // URL.
+  function cancel() {
+    if (cancelUrl.value === undefined) {
+      return
+    }
+    isCancelling.value = true
+    document.location.assign(cancelUrl.value)
+  }
+
+  // Left for another document, the page is shown again as it was: nothing is on its way anymore.
+  onRestoredFromCache(() => {
+    isCancelling.value = false
   })
 
-  return { isLoading, errorMessage, cancelUrl, back }
+  onMounted(async () => {
+    await load()
+  })
+
+  return { isLoading, errorMessage, cancelUrl, back, reload, cancel, isCancelling }
 }

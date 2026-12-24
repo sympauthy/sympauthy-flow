@@ -277,6 +277,36 @@
       "cancel": "No, cancel",
       "cancelling": "Cancelling..."
     },
+    "consent": {
+      "title": "Allow access",
+      "request": "{client} has requested access to the following on your account:",
+      "request_no_client": "An application has requested access to the following on your account:",
+      "scopes_label": "Access requested",
+      "scopes": {
+        "profile": {
+          "name": "Your profile",
+          "description": "Name, username, picture, gender, date of birth, links, language and time zone"
+        },
+        "email": {
+          "name": "Your email address",
+          "description": "And whether it is confirmed"
+        },
+        "address": {
+          "name": "Your postal address",
+          "description": "Street, city, region, postal code and country"
+        },
+        "phone": {
+          "name": "Your phone number",
+          "description": "And whether it is confirmed"
+        }
+      },
+      "decline_notice": "If you say no, you go back to {client} without signing in.",
+      "decline_notice_no_client": "If you say no, you go back to the application without signing in.",
+      "accept": "Yes, allow",
+      "accepting": "Allowing...",
+      "cancel": "No, cancel",
+      "cancelling": "Cancelling..."
+    },
     "error": {
       "title": "Something went wrong",
       "unexpected": "Your sign-in stopped on an unexpected error. Return to {0} and sign in again. If it happens again, send the details below to its support.",
