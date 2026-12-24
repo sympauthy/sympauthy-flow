@@ -99,7 +99,8 @@ async function fetchErrorCard(state: string): Promise<ErrorCard | undefined> {
     const { error_code, details, description, cancel_url } = response.content
     return {
       missingState: false,
-      reason: makeErrorReason(error_code, details, description),
+      // The schema has an answer without a redirect_url carry an error_code.
+      reason: makeErrorReason(error_code!, details, description),
       cancelUrl: cancel_url,
       sessionId
     }
