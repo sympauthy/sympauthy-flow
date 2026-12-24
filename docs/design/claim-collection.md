@@ -165,6 +165,10 @@ message where they type.
 **An error says what to do**, such as *Enter your last name* or *Enter a web address that starts
 with https://*, rather than what went wrong. A custom claim left empty says *Enter* and its label.
 
+**A phone number is checked in its international form**, a `+` and the country code before the
+digits, with no space, as OpenID Connect recommends. One in any other form is refused with *Enter a
+phone number with its country code, like +15551234567*, on this page and on the sign-up page alike.
+
 **An error the server answers under a field is drawn there, in the server's words.** The alert above
 the form says the server's general description only when no field shows an error, and an error the
 server answers for a claim with no field drawn goes to the alert.

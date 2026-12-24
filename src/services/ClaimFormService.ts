@@ -172,7 +172,6 @@ export interface ClaimSection {
 }
 
 const E164_PHONE_NUMBER = /^\+[1-9]\d{1,14}$/
-const E164_PHONE_NUMBER_ERROR = 'Phone number must be in E.164 format (e.g. +15551234567)'
 
 /** Return the text a field shows for a value of any JSON type: a text as it is, any other as JSON. */
 function toFieldText(value: unknown): string {
@@ -361,7 +360,7 @@ export class ClaimFormService {
         return claim.required ? this.getRequiredError(claim) : undefined
       }
       if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
-        return E164_PHONE_NUMBER_ERROR
+        return translateMessage('form_errors.phone_number_invalid')
       }
       return undefined
     })
@@ -410,7 +409,7 @@ export class ClaimFormService {
         return translateMessage('form_errors.email_invalid')
       }
       if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
-        return E164_PHONE_NUMBER_ERROR
+        return translateMessage('form_errors.phone_number_invalid')
       }
       return undefined
     })

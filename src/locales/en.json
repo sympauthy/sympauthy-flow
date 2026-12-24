@@ -85,6 +85,7 @@
     "email_invalid": "Enter an email address like name{'@'}example.com",
     "username_required": "Enter your username",
     "phone_number_required": "Enter your phone number",
+    "phone_number_invalid": "Enter a phone number with its country code, like +15551234567",
     "required": "Fill in this field",
     "password_required": "Choose a password",
     "claim_required": {

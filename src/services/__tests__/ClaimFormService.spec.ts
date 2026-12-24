@@ -41,7 +41,7 @@ describe('ClaimFormService.getSignUpSchemaForClaim', () => {
       claim({ id: 'phone_number', type: 'phone_number' })
     )
     expect(errorOf(phone, '0612345678')).toBe(
-      'Phone number must be in E.164 format (e.g. +15551234567)'
+      'Enter a phone number with its country code, like +15551234567'
     )
     expect(errorOf(phone, '+33612345678')).toBeUndefined()
   })
@@ -359,7 +359,7 @@ describe('ClaimFormService.getSchemaForClaim', () => {
   it('keeps refusing a phone number that is not in E.164 format', () => {
     const phone = service.getSchemaForClaim(claim({ id: 'phone_number', type: 'phone_number' }))
     expect(errorOf(phone, '0612345678')).toBe(
-      'Phone number must be in E.164 format (e.g. +15551234567)'
+      'Enter a phone number with its country code, like +15551234567'
     )
   })
 })
