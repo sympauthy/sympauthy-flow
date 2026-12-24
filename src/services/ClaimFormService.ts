@@ -2,7 +2,7 @@ import type { Schema } from 'yup'
 import type { ClaimConfiguration } from '@/client/model/ClaimConfiguration'
 import { OpenIdClaim } from '@/utils/OpenIdClaim'
 import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
-import { checkedString, checkedValue, isEmailAddress } from '@/utils/ValidationUtils'
+import { checkedString, checkedValue, isEmailAddress, isPhoneNumber } from '@/utils/ValidationUtils'
 import { getDateError } from '@/utils/DateUtils'
 import { translateMessage } from '@/i18n'
 import {
@@ -171,9 +171,6 @@ export interface ClaimSection {
   rows: Array<Array<ClaimInputFieldOptions>>
 }
 
-const E164_PHONE_NUMBER = /^\+[1-9]\d{1,14}$/
-const E164_PHONE_NUMBER_ERROR = 'Phone number must be in E.164 format (e.g. +15551234567)'
-
 /** Return the text a field shows for a value of any JSON type: a text as it is, any other as JSON. */
 function toFieldText(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value)
@@ -340,7 +337,8 @@ export class ClaimFormService {
   /**
    * Return a Yup schema checking the field the claims page draws for a claim. A field left empty, or
    * holding only spaces, is refused when the claim is required, in words saying what to enter. A
-   * date is checked whole, and a phone number in E.164. A claim the invitation locks is not checked:
+   * date is checked whole, and an email address and a phone number as the sign-up page checks them.
+   * A claim the invitation locks is not checked:
    * the person could not change what it holds.
    */
   getSchemaForClaim(claim: ClaimConfiguration): Schema {
@@ -360,8 +358,11 @@ export class ClaimFormService {
       if (!isStringNotBlankNorEmpty(value)) {
         return claim.required ? this.getRequiredError(claim) : undefined
       }
-      if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
-        return E164_PHONE_NUMBER_ERROR
+      if (claim.type === 'email' && !isEmailAddress(value)) {
+        return translateMessage('form_errors.email_invalid')
+      }
+      if (claim.type === 'phone_number' && !isPhoneNumber(value)) {
+        return translateMessage('form_errors.phone_number_invalid')
       }
       return undefined
     })
@@ -409,8 +410,8 @@ export class ClaimFormService {
       if (claim.type === 'email' && !isEmailAddress(value)) {
         return translateMessage('form_errors.email_invalid')
       }
-      if (claim.type === 'phone_number' && !E164_PHONE_NUMBER.test(value)) {
-        return E164_PHONE_NUMBER_ERROR
+      if (claim.type === 'phone_number' && !isPhoneNumber(value)) {
+        return translateMessage('form_errors.phone_number_invalid')
       }
       return undefined
     })

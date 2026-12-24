@@ -1,4 +1,4 @@
-import { defaultLocale, mixed, string } from 'yup'
+import { mixed, string } from 'yup'
 import { isStringNotBlankNorEmpty } from '@/utils/StringUtils'
 import {
   type PasswordRule,
@@ -9,17 +9,10 @@ import { translateMessage } from '@/i18n'
 
 /**
  * Schema of a text that must hold something other than spaces, a blank one being refused as a
- * missing one is. The value is checked, never trimmed: what is sent is what was typed.
+ * missing one is, with [error]. The value is checked, never trimmed: what is sent is what was typed.
  */
-export function notBlankString(label: string) {
-  return string()
-    .required()
-    .test({
-      name: 'not-blank',
-      message: defaultLocale.mixed?.required,
-      test: (value) => isStringNotBlankNorEmpty(value)
-    })
-    .label(label)
+export function notBlankString(error: string) {
+  return checkedString((value) => (isStringNotBlankNorEmpty(value) ? undefined : error))
 }
 
 /**
@@ -58,6 +51,14 @@ export function checkedValue(check: (value: unknown) => string | undefined) {
 export function isEmailAddress(value: string): boolean {
   const parts = value.trim().split('@')
   return parts.length === 2 && parts.every((part) => isStringNotBlankNorEmpty(part))
+}
+
+/**
+ * Return whether the value is a phone number by the rule the server holds it to: its surrounding
+ * whitespace set aside, a `+` followed by up to 15 digits, as E.164 writes one.
+ */
+export function isPhoneNumber(value: string): boolean {
+  return /^\+[0-9]{1,15}$/.test(value.trim())
 }
 
 /**

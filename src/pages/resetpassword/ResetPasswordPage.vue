@@ -38,7 +38,7 @@ const loginLabel = computed(() =>
 
 const validationSchema = computed(() =>
   object({
-    login: notBlankString(loginLabel.value)
+    login: notBlankString(t('form_errors.required'))
   })
 )
 

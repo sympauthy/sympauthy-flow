@@ -23,7 +23,7 @@ const login = ref<string>()
 const submitErrorMessage = ref<string>()
 
 const validationSchema = object({
-  password: notBlankString(t('pages.reset_password.choose.label'))
+  password: notBlankString(t('form_errors.password_required'))
 })
 
 const { handleSubmit, isSubmitting } = useForm({
