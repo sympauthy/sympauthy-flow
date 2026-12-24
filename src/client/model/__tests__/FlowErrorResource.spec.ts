@@ -18,4 +18,14 @@ describe('flowErrorResourceSchema', () => {
   it('accepts a failure without a link leaving the flow', () => {
     expect(validate({ error_code: 'auth.interactive_flow_session.validate.expired' })).toBe(true)
   })
+
+  it('accepts a redirect without an error code', () => {
+    expect(validate({ redirect_url: 'https://auth.example.com/flow/sign-in?state=abc' })).toBe(true)
+  })
+
+  it('refuses an answer with neither an error code nor a redirect', () => {
+    expect(validate({ cancel_url: 'https://auth.example.com/api/v1/flow/cancel?state=abc' })).toBe(
+      false
+    )
+  })
 })

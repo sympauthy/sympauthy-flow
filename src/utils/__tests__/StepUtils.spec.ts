@@ -3,8 +3,9 @@ import { SuccessApiResponse } from '@/client/SuccessApiResponse'
 import { ErrorApiResponse } from '@/client/ErrorApiResponse'
 import type { FlowStepResource } from '@/client/model/FlowStepResource'
 import { toValue } from 'vue'
-import { useStepLoad } from '@/utils/StepUtils'
+import { followStepRedirect, useStepLoad } from '@/utils/StepUtils'
 import { type BackOptions, useBack } from '@/utils/BackUtils'
+import type { Router } from 'vue-router'
 
 const replace = vi.fn()
 
@@ -138,5 +139,40 @@ describe('useStepLoad', () => {
     await mounted()
 
     expect(toValue(load.backOptions.loadFailed)).toBe(true)
+  })
+})
+
+describe('followStepRedirect', () => {
+  const router = { replace } as unknown as Router
+
+  beforeEach(() => {
+    vi.stubGlobal('document', { location: { origin: 'https://auth.example.com' } })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    replace.mockReset()
+  })
+
+  it("sends the person to the step the session stands on, in the page's place", async () => {
+    const followed = await followStepRedirect(router, {
+      redirect_url: 'https://auth.example.com/sign-in?state=abc'
+    })
+
+    expect(followed).toBe(true)
+    expect(replace).toHaveBeenCalledExactlyOnceWith({
+      path: '/sign-in',
+      query: { state: 'abc' },
+      force: true
+    })
+  })
+
+  it('leaves the page where the step answers no redirect', async () => {
+    const followed = await followStepRedirect(router, {
+      cancel_url: 'https://auth.example.com/api/v1/flow/cancel'
+    })
+
+    expect(followed).toBe(false)
+    expect(replace).not.toHaveBeenCalled()
   })
 })
