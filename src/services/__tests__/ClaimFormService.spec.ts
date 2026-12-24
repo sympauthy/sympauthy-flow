@@ -41,7 +41,7 @@ describe('ClaimFormService.getSignUpSchemaForClaim', () => {
       claim({ id: 'phone_number', type: 'phone_number' })
     )
     expect(errorOf(phone, '0612345678')).toBe(
-      'Enter a phone number with its country code, like +15551234567'
+      'Enter your phone number with its country code and no spaces, like +15551234567'
     )
     expect(errorOf(phone, '+33612345678')).toBeUndefined()
   })
@@ -359,8 +359,19 @@ describe('ClaimFormService.getSchemaForClaim', () => {
   it('keeps refusing a phone number that is not in E.164 format', () => {
     const phone = service.getSchemaForClaim(claim({ id: 'phone_number', type: 'phone_number' }))
     expect(errorOf(phone, '0612345678')).toBe(
-      'Enter a phone number with its country code, like +15551234567'
+      'Enter your phone number with its country code and no spaces, like +15551234567'
     )
+    expect(errorOf(phone, '+33 6 12 34 56 78')).toBe(
+      'Enter your phone number with its country code and no spaces, like +15551234567'
+    )
+    expect(errorOf(phone, '+33612345678')).toBeUndefined()
+    expect(errorOf(phone, '+33612345678 ')).toBeUndefined()
+  })
+
+  it('refuses a value that is not an email address, as the sign-up page does', () => {
+    const email = service.getSchemaForClaim(claim({ id: 'email', type: 'email' }))
+    expect(errorOf(email, 'not-an-email')).toBe('Enter an email address like name@example.com')
+    expect(errorOf(email, 'someone@example.com')).toBeUndefined()
   })
 })
 

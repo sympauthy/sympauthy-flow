@@ -165,9 +165,13 @@ message where they type.
 **An error says what to do**, such as *Enter your last name* or *Enter a web address that starts
 with https://*, rather than what went wrong. A custom claim left empty says *Enter* and its label.
 
-**A phone number is checked in its international form**, a `+` and the country code before the
-digits, with no space, as OpenID Connect recommends. One in any other form is refused with *Enter a
-phone number with its country code, like +15551234567*, on this page and on the sign-up page alike.
+**An email address and a phone number are checked by the rule the server holds them to**, on this
+page and on the sign-up page alike, the spaces around the value set aside as the server sets them
+aside. A check stricter than the server's would refuse a value the server stored or suggested. An
+email address is one `@` between two parts, and is otherwise refused with *Enter an email address
+like name@example.com*. A phone number is a `+` and up to 15 digits with no space between them, and
+is otherwise refused with *Enter your phone number with its country code and no spaces, like
++15551234567*.
 
 **An error the server answers under a field is drawn there, in the server's words.** The alert above
 the form says the server's general description only when no field shows an error, and an error the

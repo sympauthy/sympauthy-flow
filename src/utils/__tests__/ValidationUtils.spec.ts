@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { chosenPasswordSchema, isEmailAddress } from '@/utils/ValidationUtils'
+import {
+  chosenPasswordSchema,
+  isEmailAddress,
+  isPhoneNumber,
+  notBlankString
+} from '@/utils/ValidationUtils'
 import { errorOf } from '@/__tests__/ValidationHelpers'
 
 describe('isEmailAddress', () => {
@@ -19,6 +24,40 @@ describe('isEmailAddress', () => {
     expect(isEmailAddress('someone@')).toBe(false)
     expect(isEmailAddress('someone@   ')).toBe(false)
     expect(isEmailAddress('   ')).toBe(false)
+  })
+})
+
+describe('isPhoneNumber', () => {
+  it('accepts a + followed by up to 15 digits, as the server does', () => {
+    expect(isPhoneNumber('+33612345678')).toBe(true)
+    expect(isPhoneNumber('+5')).toBe(true)
+    expect(isPhoneNumber('+123456789012345')).toBe(true)
+  })
+
+  it('sets the whitespace around the value aside', () => {
+    expect(isPhoneNumber('  +33612345678 ')).toBe(true)
+  })
+
+  it('refuses a number without its +, with spaces or punctuation, or too long', () => {
+    expect(isPhoneNumber('0612345678')).toBe(false)
+    expect(isPhoneNumber('+33 6 12 34 56 78')).toBe(false)
+    expect(isPhoneNumber('+1 (555) 123-4567')).toBe(false)
+    expect(isPhoneNumber('+1234567890123456')).toBe(false)
+    expect(isPhoneNumber('+')).toBe(false)
+  })
+})
+
+describe('notBlankString', () => {
+  const schema = notBlankString('Fill in this field')
+
+  it('refuses an empty or blank value with its error', () => {
+    expect(errorOf(schema, undefined)).toBe('Fill in this field')
+    expect(errorOf(schema, '')).toBe('Fill in this field')
+    expect(errorOf(schema, '   ')).toBe('Fill in this field')
+  })
+
+  it('accepts a value holding something other than spaces', () => {
+    expect(errorOf(schema, ' someone ')).toBeUndefined()
   })
 })
 

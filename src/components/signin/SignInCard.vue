@@ -64,8 +64,8 @@ const loginLabel = computed(() =>
 )
 
 const validationSchema = object({
-  login: string().required().label(loginLabel.value),
-  password: string().required().label(t('common.password'))
+  login: string().required(t('form_errors.required')),
+  password: string().required(t('form_errors.password_missing'))
 })
 
 const { handleSubmit, isSubmitting, values } = useForm({
