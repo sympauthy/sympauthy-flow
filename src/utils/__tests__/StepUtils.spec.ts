@@ -109,6 +109,56 @@ describe('useStepLoad', () => {
     expect(load.onLoaded).not.toHaveBeenCalled()
   })
 
+  it('loads the step again, handing the page the new one', async () => {
+    const answers = [
+      new SuccessApiResponse<Step>({ login: 'alice' }),
+      new SuccessApiResponse<Step>({ login: 'bob', back_url: 'https://auth.example.com/back' })
+    ]
+    const onLoaded = vi.fn()
+    const load = useStepLoad(() => Promise.resolve(answers.shift()!), onLoaded)
+    const backOptions = vi.mocked(useBack).mock.calls[0]![0] as BackOptions
+    await mounted()
+
+    const left = await load.reload()
+
+    expect(left).toBe(false)
+    expect(onLoaded).toHaveBeenLastCalledWith({
+      login: 'bob',
+      back_url: 'https://auth.example.com/back'
+    })
+    expect(toValue(backOptions.backUrl)).toBe('https://auth.example.com/back')
+  })
+
+  it('sends the person on where the step loaded again answers a redirect', async () => {
+    const answers = [
+      new SuccessApiResponse<Step>({ login: 'alice' }),
+      new SuccessApiResponse<Step>({ redirect_url: 'https://auth.example.com/claims' })
+    ]
+    const onLoaded = vi.fn()
+    const load = useStepLoad(() => Promise.resolve(answers.shift()!), onLoaded)
+    await mounted()
+
+    const left = await load.reload()
+
+    expect(left).toBe(true)
+    expect(replace).toHaveBeenCalledExactlyOnceWith({ path: '/claims', force: true })
+    expect(onLoaded).toHaveBeenCalledOnce()
+  })
+
+  it('shows a step that fails to load again', async () => {
+    const answers = [
+      new SuccessApiResponse<Step>({ login: 'alice' }),
+      new ErrorApiResponse('flow.expired', 'details', 'The session expired.')
+    ]
+    const load = useStepLoad(() => Promise.resolve(answers.shift()!), vi.fn())
+    await mounted()
+
+    const left = await load.reload()
+
+    expect(left).toBe(false)
+    expect(load.errorMessage.value).toBe('The session expired.')
+  })
+
   it('gives the page the way back its step answers', async () => {
     const load = setUp(
       new SuccessApiResponse({ back_url: 'https://auth.example.com/api/v1/flow/back?page=claims' })

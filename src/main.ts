@@ -17,6 +17,7 @@ import { MfaApi, mfaApiKey } from '@/client/api/MfaApi'
 import { TotpApi, totpApiKey } from '@/client/api/TotpApi'
 import { PasskeyApi, passkeyApiKey } from '@/client/api/PasskeyApi'
 import { ConfirmApi, confirmApiKey } from '@/client/api/ConfirmApi'
+import { ConsentApi, consentApiKey } from '@/client/api/ConsentApi'
 import { ResetPasswordApi, resetPasswordApiKey } from '@/client/api/ResetPasswordApi'
 import { brandKey, getBrandName } from '@/utils/BrandUtils'
 import { ContextApi } from '@/client/api/ContextApi'
@@ -48,6 +49,7 @@ app
   .provide(totpApiKey, new TotpApi(pinia))
   .provide(passkeyApiKey, new PasskeyApi(pinia))
   .provide(confirmApiKey, new ConfirmApi(pinia))
+  .provide(consentApiKey, new ConsentApi(pinia))
   .provide(resetPasswordApiKey, new ResetPasswordApi(pinia))
   .provide(backApiKey, new BackApi(pinia))
   .mount('#app')

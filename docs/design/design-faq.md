@@ -70,6 +70,75 @@ redesign, so the pages were made to accept them in the change that draws what th
 than in one that would only stop refusing them. [Claim
 collection](claim-collection.md#what-the-server-sends-and-what-the-flow-decides) holds the decision.
 
+## Consent
+
+### Why is the consent not drawn with ConfirmRequest?
+
+**Decision:** The consent page draws the consent with a component of the flow's own, which the
+design system does not describe, and carries no warning sentence.
+
+**Options considered:**
+
+- **The design system's ConfirmRequest**, as its flow specification and the consent's issue first
+  said, with the scopes listed under its summary.
+- **The design system describing a consent component** of its own.
+- **A component of the flow's own.**
+
+**Rationale:**
+
+ConfirmRequest confirms an action a client asks on the person's behalf, guarded by a warning not to
+go on unless they started it. A consent grants access on an authorization the person started
+themselves, and lists what it grants, which ConfirmRequest has no place for. The consent is
+specific to the flow, so the design system has no component to give it.
+[Consent](consent.md#what-the-page-draws) holds the decision.
+
+### Why are the scopes listed in the server's order?
+
+**Decision:** The consent page lists the scopes in the order the step answers them.
+
+**Options considered:**
+
+- **The board's order**, the scopes the flow translates first and the others last.
+- **The server's order.**
+
+**Rationale:**
+
+The order of what a person is asked is the server's decision, which an operator's own flow would
+otherwise have to rebuild, as for [the second
+factors](#why-are-the-second-factors-drawn-in-the-servers-order).
+[Consent](consent.md#what-the-list-holds) holds the decision.
+
+### Why does a scope carry a line naming its claims?
+
+**Decision:** Each scope OpenID Connect defines is listed by a name, and a line under it naming the
+claims it requests.
+
+**Options considered:**
+
+- **The name of each scope alone.**
+- **A name and a line naming its claims.**
+
+**Rationale:**
+
+With a name alone, the person would not be told what they give: *Your profile* says neither that it
+holds a date of birth nor a picture. [Consent](consent.md#how-a-scope-is-worded) holds the decision.
+
+### Why is a refused consent worded as the server words it?
+
+**Decision:** An acceptance the server refuses is shown with the message the server answers.
+
+**Options considered:**
+
+- **The board's own wording**, *Your answer could not be saved*.
+- **The server's message**, as every other refusal of the flow is shown.
+
+**Rationale:**
+
+The server words its refusals, and the flow's wording would say something other than the server for
+the same failure, as for [a passkey
+refusal](#why-is-a-passkey-refusal-worded-as-the-server-words-it).
+[Consent](consent.md#a-refused-acceptance) holds the decision.
+
 ## Going back
 
 ### Why does a failed back stay on the page?

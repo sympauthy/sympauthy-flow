@@ -39,7 +39,9 @@ export async function followStepRedirect(router: Router, step: FlowStepResource)
  * step answering later moves nobody on.
  *
  * `cancelUrl` is the link leaving the flow the step answers, and `back` the page's way back, from
- * the `back_url` it answers.
+ * the `back_url` it answers. `reload` loads the step again the same way, the page keeping what it
+ * draws until the step answers, and returns whether the person is sent elsewhere or the page was
+ * left meanwhile.
  */
 export function useStepLoad<T extends FlowStepResource>(
   fetchStep: () => Promise<SuccessApiResponse<T> | ErrorApiResponse>,
@@ -64,14 +66,14 @@ export function useStepLoad<T extends FlowStepResource>(
     unmounted = true
   })
 
-  onMounted(async () => {
+  async function load(): Promise<boolean> {
     const response = await fetchStep()
     if (unmounted) {
-      return
+      return true
     }
     if (response instanceof SuccessApiResponse) {
       if (await followStepRedirect(router, response.content)) {
-        return
+        return true
       }
       cancelUrl.value = response.content.cancel_url
       backUrl.value = response.content.back_url
@@ -82,7 +84,12 @@ export function useStepLoad<T extends FlowStepResource>(
     } else {
       errorMessage.value = getErrorMessage(response)
     }
+    return false
+  }
+
+  onMounted(async () => {
+    await load()
   })
 
-  return { isLoading, errorMessage, cancelUrl, back }
+  return { isLoading, errorMessage, cancelUrl, back, reload: load }
 }
