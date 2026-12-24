@@ -178,7 +178,10 @@ export class AbstractApi {
       return contentTypeCheckResult
     }
 
-    const content = await response.json()
+    const content = await this.readJson(response, options)
+    if (content instanceof ErrorApiResponse) {
+      return content
+    }
     if (options.schema) {
       const validate = this.ajv.compile(options.schema)
       if (!validate(content)) {
@@ -227,11 +230,36 @@ export class AbstractApi {
       return checkContentTypeResult
     }
 
-    const content = await response.json()
+    const content = await this.readJson(response, options)
+    if (content instanceof ErrorApiResponse) {
+      return content
+    }
     console.error(
       `Server responded with status ${response.status} while fetching path ${options.path}: ${JSON.stringify(content)}`
     )
     return this.convertResponseToError(content, response)
+  }
+
+  /**
+   * Read the body of [response] as JSON, or answer an error where it cannot be read: a body that is
+   * not JSON, such as a gateway's page sent as JSON, or one cut short by the request's timeout.
+   */
+  private async readJson(response: Response, options: QueryOptions): Promise<any> {
+    try {
+      return await response.json()
+    } catch (error) {
+      console.error(
+        `Server responded with status ${response.status} and a body that cannot be read as JSON while fetching path ${options.path}.`,
+        error
+      )
+      return new ErrorApiResponse(
+        'api.unknown',
+        translateMessage('api.unknown'),
+        undefined,
+        undefined,
+        response
+      )
+    }
   }
 
   private convertResponseToError(content: any, response: Response): ErrorApiResponse {

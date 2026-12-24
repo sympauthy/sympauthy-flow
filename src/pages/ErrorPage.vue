@@ -87,7 +87,7 @@ async function fetchErrorCard(state: string): Promise<ErrorCard | undefined> {
   try {
     response = await errorApi.getError()
   } catch (error) {
-    // An answer the page cannot read, such as a gateway's page sent as JSON.
+    // Whatever the client throws rather than answers as an error.
     console.error('Failed to read the error of the session.', error)
     return { missingState: false, reason: makeErrorReason('api.unknown'), sessionId }
   }

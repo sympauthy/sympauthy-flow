@@ -59,7 +59,7 @@ export class SessionContextService {
     try {
       response = await this.contextApi.updateContext(state, { passkey: false })
     } catch (error) {
-      // An answer the page cannot read, such as a gateway's page sent as JSON.
+      // Whatever the client throws rather than answers as an error.
       console.error('Failed to tell the server the browser cannot use a passkey.', error)
     }
     if (response instanceof SuccessApiResponse || (response !== undefined && isRefusal(response))) {
@@ -99,7 +99,7 @@ export class SessionContextService {
         return response.content
       }
     } catch (error) {
-      // An answer the page cannot read, such as a gateway's page sent as JSON.
+      // Whatever the client throws rather than answers as an error.
       console.error('Failed to read the context of the session.', error)
     }
     return undefined

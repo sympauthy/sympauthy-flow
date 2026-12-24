@@ -57,7 +57,7 @@ Services are not imported directly by components. Instead, all API clients and s
 ### API Client Layer (`src/client/`)
 
 - `AbstractApi` is the base class handling fetch, headers, and AJV schema validation on responses.
-- API responses are a union type: `SuccessApiResponse<T> | ErrorApiResponse`, checked via `isSuccess()`/`isError()` type guards.
+- API responses are a union type: `SuccessApiResponse<T> | ErrorApiResponse`, checked via `isSuccess()`/`isError()` type guards. A call never rejects: one that cannot reach the server, or whose body cannot be read, such as a gateway's page sent as JSON, answers an `ErrorApiResponse`, so a page's error branch is the one that sends the person to the error page.
 - OAuth state is managed by `StateStore` — GET requests append state as a query param, POST requests send it as `Authorization: State <state>` header.
 - All endpoints live under `/api/v1/flow/*`.
 - Every call carries `Accept-Language` set to the language the pages draw in, so the server's text matches the page.
