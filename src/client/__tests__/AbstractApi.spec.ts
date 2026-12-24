@@ -65,4 +65,43 @@ describe('AbstractApi', () => {
     expect((response as ErrorApiResponse).errorCode).toBe('api.unknown')
     expect((response as ErrorApiResponse).response?.status).toBe(502)
   })
+
+  it('answers an error, rather than rejecting, for a body cut short while it is read', async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"redirect_'))
+        controller.error(new DOMException('The operation timed out.', 'TimeoutError'))
+      }
+    })
+    fetchMock.mockResolvedValue(
+      new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })
+    )
+
+    const response = await new AbstractApi(createPinia()).patch({
+      path: '/api/v1/flow/context',
+      authenticated: true,
+      body: { passkey: false },
+      timeoutInMs: 5000,
+      schema
+    })
+
+    expect(response).toBeInstanceOf(ErrorApiResponse)
+    expect((response as ErrorApiResponse).errorCode).toBe('api.unknown')
+  })
+
+  it('answers an error with its response for a body that is not labelled JSON', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(gatewayPage, { status: 502, headers: { 'Content-Type': 'text/html' } })
+    )
+
+    const response = await new AbstractApi(createPinia()).get({
+      path: '/api/v1/flow/sign-in',
+      authenticated: true,
+      schema
+    })
+
+    expect(response).toBeInstanceOf(ErrorApiResponse)
+    expect((response as ErrorApiResponse).errorCode).toBe('api.unknown')
+    expect((response as ErrorApiResponse).response?.status).toBe(502)
+  })
 })

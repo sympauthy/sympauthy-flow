@@ -8,7 +8,7 @@ import {
   usePasskeyPrompt,
   usePasskeySuggestions
 } from '@/utils/PasskeyUtils'
-import { ErrorApiResponse } from '@/client/ErrorApiResponse'
+import { ErrorApiResponse, makeErrorApiResponse } from '@/client/ErrorApiResponse'
 import { translateMessage } from '@/i18n'
 import type {
   PasskeyCreationOptionsResource,
@@ -238,22 +238,23 @@ describe('usePasskeyPrompt', () => {
     return scope.run(() => usePasskeyPrompt(send as never))!
   }
 
-  it('fails a passkey whose answer cannot be read', async () => {
-    const prompt = setUp(() => Promise.reject(new Error('Not JSON.')))
+  it('refuses a passkey whose answer cannot be read with the unknown error', async () => {
+    // The client answers a body that cannot be read as JSON with the unknown error.
+    const prompt = setUp(async () => makeErrorApiResponse('api.unknown'))
 
     await prompt.press(async () => ({ credential: credentialJson as never }))
 
-    expect(prompt.failure.value).toBe('failed')
+    expect(prompt.failure.value).toBe('refused')
     expect(prompt.errorMessage.value).toBe(translateMessage('api.unknown'))
     expect(prompt.busy.value).toBe(false)
   })
 
-  it('fails a passkey picked in the suggestions whose answer cannot be read', async () => {
-    const prompt = setUp(() => Promise.reject(new Error('Not JSON.')))
+  it('refuses a passkey picked in the suggestions whose answer cannot be read', async () => {
+    const prompt = setUp(async () => makeErrorApiResponse('api.unknown'))
 
     await prompt.hand(credentialJson as never)
 
-    expect(prompt.failure.value).toBe('failed')
+    expect(prompt.failure.value).toBe('refused')
     expect(prompt.busy.value).toBe(false)
   })
 
