@@ -27,6 +27,11 @@ that holds of both](standards/docs-standard.md).
   to, one subject per document, each named `<subject>-standard.md`. A standard reaches an agent
   when a file it governs is read, through the symlink in `.claude/rules/`.
 
+`release-notes/` is neither half. It holds a file per version released, written by a person and by
+the release rather than to either standard; the server's
+[releasing](https://github.com/sympauthy/sympauthy/blob/main/docs/design/releasing.md#a-versions-notes)
+says what one holds.
+
 ## Goals
 
 - **Draw what the server decides.** The server decides what a person is offered, and a page draws
