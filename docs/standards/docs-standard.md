@@ -115,6 +115,11 @@ mechanics above.
 **The public documentation and the flow specification.** Each is written in another repository —
 the server's and the design system's — and nothing here governs either.
 
+**The release notes in `docs/release-notes/`.** A notes file is written by a person and by the
+release rather than to this standard; the server's
+[releasing](https://github.com/sympauthy/sympauthy/blob/main/docs/design/releasing.md#a-versions-notes)
+says what one holds.
+
 **Diagrams.** No document draws one, and no format is set for the first that does.
 
 **Checking.** Nothing verifies a link, a glob or an anchor; each is kept true by whoever moves what

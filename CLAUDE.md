@@ -10,8 +10,11 @@ sympauthy-flow is a Vue 3 SPA implementing an OAuth2-compatible authentication f
 [`docs/design/`](docs/design/index.md) describes each part of the flow, and
 [`docs/standards/`](docs/standards/index.md) holds the rules a change is held to. Read the document
 governing a change before the code it governs, and put a new design decision there before or
-alongside its code. The standards are symlinked into `.claude/rules/`, each loaded when a file it
-governs is read, so a rule one of them states is not restated here.
+alongside its code. `docs/release-notes/` is neither half: a version's notes, written by a person
+and by the release (the server's
+[releasing](https://github.com/sympauthy/sympauthy/blob/main/docs/design/releasing.md)).
+The standards are symlinked into `.claude/rules/`, each loaded when a file it governs is read, so a
+rule one of them states is not restated here.
 
 ## Commands
 
