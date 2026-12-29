@@ -105,6 +105,11 @@ A date the server publishes, such as a code's `resend_date`, is reached by the s
 
 Vite proxies `/api` and `/branding` requests to `http://localhost:8080` (the sympauthy backend).
 
+## Issues
+
+**A milestone is named by the version it releases, in full: `X.Y.Z`**, the tag `vX.Y.Z` without its
+`v` — `0.6.0`, never `0.6`. `Future` holds what no release is planned for yet; it is not a version.
+
 ## Git Workflow
 
 - **Merge PRs with the squash strategy.** `--delete-branch` removes both the remote branch and the local branch as part of the merge:
